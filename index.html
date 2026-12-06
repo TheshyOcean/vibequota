@@ -72,13 +72,13 @@
 
       /* Brand theme colors for unmistakable per-provider visual recognition */
       --brand-gpt: #10A37F;
-      --brand-grok: #2563EB;
+      --brand-grok: #18181B;
       --brand-agy-gemini: #6366F1;
       --brand-agy-claude: #D97757;
       --brand-gemini: #7C6BF5;
 
       --bar-gpt: linear-gradient(90deg, #0D9473 0%, #1FC29B 100%);
-      --bar-grok: linear-gradient(90deg, #1D4ED8 0%, #3B82F6 100%);
+      --bar-grok: linear-gradient(90deg, #09090B 0%, #27272A 100%);
       --bar-agy-gemini: linear-gradient(90deg, #4285F4 0%, #8B5CF6 100%);
       --bar-agy-claude: linear-gradient(90deg, #D97757 0%, #EA9A7D 100%);
       --bar-gemini: linear-gradient(90deg, #4285F4 0%, #7C6BF5 55%, #C084FC 100%);
@@ -112,13 +112,13 @@
       --warn-bd: rgba(240, 201, 117, 0.30);
 
       --brand-gpt: #19C37D;
-      --brand-grok: #60A5FA;
+      --brand-grok: #E4E4E7;
       --brand-agy-gemini: #818CF8;
       --brand-agy-claude: #F08E6E;
       --brand-gemini: #A78BFA;
 
       --bar-gpt: linear-gradient(90deg, #10A37F 0%, #34D399 100%);
-      --bar-grok: linear-gradient(90deg, #3B82F6 0%, #60A5FA 100%);
+      --bar-grok: linear-gradient(90deg, #D4D4D8 0%, #F4F4F5 100%);
       --bar-agy-gemini: linear-gradient(90deg, #60A5FA 0%, #A78BFA 100%);
       --bar-agy-claude: linear-gradient(90deg, #E07D5C 0%, #F4A58A 100%);
       --bar-gemini: linear-gradient(90deg, #60A5FA 0%, #A78BFA 55%, #E879F9 100%);
@@ -1214,7 +1214,7 @@
               </div>
               <div class="row-between" style="font-size: 11px; color: var(--ink-3);">
                 <span>映射：缓动取样 → 四段滑块位移</span>
-                <span class="mono" id="cam-status-note">S-CURVE · OUT · IN</span>
+                <span class="mono" id="cam-status-note">5-POOL · S-CURVE</span>
               </div>
             </div>
 
@@ -2146,6 +2146,8 @@ if __name__ == "__main__":
       const easeCubicOut = (t) => 1 - Math.pow(1 - t, 3);
       const easeCubicIn = (t) => t * t * t;
 
+      const MOTION_POOL_KEYS = ['gpt', 'grok', 'agyGemini', 'agyClaude', 'gemini'];
+
       const motionState = {
         rafId: null,
         lastTs: 0,
@@ -2155,7 +2157,8 @@ if __name__ == "__main__":
         tweens: {
           gpt: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
           grok: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
-          antigravity: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
+          agyGemini: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
+          agyClaude: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
           gemini: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
         },
         particles: [],
@@ -2173,7 +2176,7 @@ if __name__ == "__main__":
           vermilion: cs.getPropertyValue('--vermilion').trim() || '#C83E2B',
           brand: {
             gpt: cs.getPropertyValue('--brand-gpt').trim() || '#10A37F',
-            grok: cs.getPropertyValue('--brand-grok').trim() || '#2563EB',
+            grok: cs.getPropertyValue('--brand-grok').trim() || '#18181B',
             agyGemini: cs.getPropertyValue('--brand-agy-gemini').trim() || '#6366F1',
             agyClaude: cs.getPropertyValue('--brand-agy-claude').trim() || '#D97757',
             gemini: cs.getPropertyValue('--brand-gemini').trim() || '#7C6BF5',
@@ -2201,12 +2204,13 @@ if __name__ == "__main__":
       }
 
       function triggerPinRipple(providerKeyOrCoord) {
-        let ox = 4;
-        let oy = 2.5;
+        let ox = 4.5;
+        let oy = 2.0;
         if (providerKeyOrCoord === 'gpt') { ox = 0.8; oy = 2; }
         else if (providerKeyOrCoord === 'grok') { ox = 2.8; oy = 2; }
-        else if (providerKeyOrCoord === 'antigravity') { ox = 4.8; oy = 2; }
-        else if (providerKeyOrCoord === 'gemini') { ox = 6.8; oy = 2; }
+        else if (providerKeyOrCoord === 'antigravity' || providerKeyOrCoord === 'agyGemini') { ox = 4.8; oy = 2; }
+        else if (providerKeyOrCoord === 'agyClaude') { ox = 6.8; oy = 2; }
+        else if (providerKeyOrCoord === 'gemini') { ox = 8.8; oy = 2; }
         else if (providerKeyOrCoord && typeof providerKeyOrCoord === 'object') {
           ox = providerKeyOrCoord.ox;
           oy = providerKeyOrCoord.oy;
@@ -2216,10 +2220,22 @@ if __name__ == "__main__":
         if (!state.motionEnabled) renderAllMotionPlates(performance.now(), 0);
       }
 
+      function getMotionPoolRemain(poolKey) {
+        if (poolKey === 'agyGemini') {
+          const v = state.providers.antigravity?.shortRemain;
+          return typeof v === 'number' ? v : null;
+        }
+        if (poolKey === 'agyClaude') {
+          const v = state.providers.antigravity?.weeklyRemain;
+          return typeof v === 'number' ? v : null;
+        }
+        return getEffectiveRemain(poolKey);
+      }
+
       function syncMotionTargets(triggerKey) {
         const nowMs = performance.now();
-        for (const k of PROVIDER_KEYS) {
-          const eff = getEffectiveRemain(k);
+        for (const k of MOTION_POOL_KEYS) {
+          const eff = getMotionPoolRemain(k);
           const tw = motionState.tweens[k];
           tw.hasData = eff !== null;
           const targetPct = eff !== null ? eff : 0;
@@ -2234,7 +2250,7 @@ if __name__ == "__main__":
 
       function updateMotionTweens(nowMs) {
         const dur = Math.max(150, Number(state.motionParams?.easeDur) || 650);
-        for (const k of PROVIDER_KEYS) {
+        for (const k of MOTION_POOL_KEYS) {
           const tw = motionState.tweens[k];
           if (!state.motionEnabled || tw.startMs === 0) {
             tw.val = tw.to;
@@ -2298,13 +2314,14 @@ if __name__ == "__main__":
         const cycleSec = Math.max(1.8, ((state.motionParams?.easeDur || 650) * 3.8) / 1000);
         const phase = state.motionEnabled ? (motionState.clock % cycleSec) / cycleSec : 0.62;
         const tracks = [
-          { key: 'gpt', label: 'GPT', ease: easeCubicInOut, color: pal.brand.gpt },
-          { key: 'grok', label: 'GROK', ease: easeCubicOut, color: pal.brand.grok },
-          { key: 'antigravity', label: 'AGY', ease: easeCubicInOut, color: pal.brand.agyGemini },
-          { key: 'gemini', label: 'GEMINI', ease: easeCubicIn, color: pal.brand.gemini },
+          { key: 'gpt', provider: 'gpt', label: 'GPT', ease: easeCubicInOut, color: pal.brand.gpt },
+          { key: 'grok', provider: 'grok', label: 'GROK', ease: easeCubicOut, color: pal.brand.grok },
+          { key: 'agyGemini', provider: 'antigravity', label: 'AGY·G', ease: easeCubicInOut, color: pal.brand.agyGemini },
+          { key: 'agyClaude', provider: 'antigravity', label: 'AGY·C', ease: easeCubicOut, color: pal.brand.agyClaude },
+          { key: 'gemini', provider: 'gemini', label: 'GEM', ease: easeCubicIn, color: pal.brand.gemini },
         ];
 
-        const rx0 = px0 + plotW + 18;
+        const rx0 = px0 + plotW + 16;
         const rw = Math.max(60, w - rx0 - pad);
         const rowGap = plotH / tracks.length;
 
@@ -2316,28 +2333,28 @@ if __name__ == "__main__":
           const segEnd = (idx + 1) / tracks.length;
           const segT = Math.min(1, Math.max(0, (phase - segStart) / (segEnd - segStart)));
           const relayS = tr.ease(segT);
-          const isBest = hasData && tr.key === bestKey;
+          const isBest = hasData && tr.provider === bestKey && tr.key !== 'agyClaude';
           const isActiveRelay = hasData && phase >= segStart && phase < segEnd;
 
-          // Plot bead on S-curve ONLY when provider has real data
+          // Plot bead on S-curve ONLY when pool has real data
           if (hasData) {
             const bx = px0 + eff * plotW;
             const by = py0 + (1 - easeCubicInOut(eff)) * plotH;
-            ctx.fillStyle = isBest || isActiveRelay ? pal.vermilion : pal.ink;
+            ctx.fillStyle = isActiveRelay ? pal.vermilion : tr.color;
             ctx.beginPath();
-            ctx.arc(bx, by, isBest ? 4 : 2.8, 0, Math.PI * 2);
+            ctx.arc(bx, by, isBest ? 4 : 3.0, 0, Math.PI * 2);
             ctx.fill();
           }
 
           // Track baseline on right
-          const ty = py0 + idx * rowGap + rowGap * 0.62;
+          const ty = py0 + idx * rowGap + rowGap * 0.66;
           ctx.fillStyle = isBest ? pal.vermilion : (hasData ? pal.ink2 : pal.ink3);
-          ctx.font = '500 10px "JetBrains Mono", monospace';
-          ctx.fillText(`${tr.label}`, rx0, ty - 11);
+          ctx.font = '500 9.5px "JetBrains Mono", monospace';
+          ctx.fillText(`${tr.label}`, rx0, ty - 8);
 
           const pctStr = hasData ? `${Math.round(tw.val)}%` : '—';
           ctx.textAlign = 'right';
-          ctx.fillText(pctStr, rx0 + rw, ty - 11);
+          ctx.fillText(pctStr, rx0 + rw, ty - 8);
           ctx.textAlign = 'left';
 
           ctx.strokeStyle = pal.rule;
@@ -2358,7 +2375,7 @@ if __name__ == "__main__":
 
             const beadX = rx0 + eff * rw * (state.motionEnabled ? (0.15 + 0.85 * relayS) : 1);
             ctx.fillStyle = isActiveRelay ? pal.vermilion : (tr.color || pal.ink);
-            ctx.fillRect(beadX - 3, ty - 5, 6, 10);
+            ctx.fillRect(beadX - 2.5, ty - 4.5, 5, 9);
           }
         });
 
@@ -2382,29 +2399,29 @@ if __name__ == "__main__":
         ctx.fillStyle = pal.bg;
         ctx.fillRect(0, 0, w, h);
 
-        const cols = 8;
+        const cols = 10;
         const rows = 5;
         const dtSec = Math.max(0.015, (state.motionParams?.pinDt || 45) / 1000);
         const cx = w * 0.5;
-        const cy = h * 0.56;
-        const stepX = Math.min(20, (w - 36) / (cols + rows));
+        const cy = h * 0.55;
+        const stepX = Math.min(18, (w - 30) / (cols + rows));
         const stepY = stepX * 0.52;
 
         motionState.ripples = motionState.ripples.filter((r) => nowMs - r.startMs < 4200);
 
-        const keysByBand = PROVIDER_KEYS;
+        const keysByBand = MOTION_POOL_KEYS;
         const anyRealData = keysByBand.some((k) => motionState.tweens[k].hasData);
 
         if (state.motionEnabled && anyRealData && motionState.ripples.length === 0) {
           const autoCycle = (motionState.clock % 3.6);
           if (autoCycle < 0.06) {
-            motionState.ripples.push({ ox: 3.5, oy: 2, startMs: nowMs, strength: 0.65 });
+            motionState.ripples.push({ ox: 4.5, oy: 2, startMs: nowMs, strength: 0.65 });
           }
         }
 
         for (let gy = 0; gy < rows; gy++) {
           for (let gx = 0; gx < cols; gx++) {
-            const band = Math.min(3, Math.floor(gx / 2));
+            const band = Math.min(4, Math.floor(gx / 2));
             const pKey = keysByBand[band];
             const hasBandData = motionState.tweens[pKey].hasData;
             const remainRatio = hasBandData ? motionState.tweens[pKey].val / 100 : 0;
@@ -2423,20 +2440,19 @@ if __name__ == "__main__":
               }
             }
 
-            const baseH = hasBandData ? 6 + remainRatio * 26 : 2;
+            const baseH = hasBandData ? 5 + remainRatio * 26 : 2;
             const pinH = baseH + (state.motionEnabled ? waveLift : 0);
-            const isHot = waveLift > 4.5 || (hasBandData && pKey === bestKey);
 
             // Base socket dot
             ctx.fillStyle = pal.rule;
             ctx.beginPath();
-            ctx.arc(isoX, isoY, 1.5, 0, Math.PI * 2);
+            ctx.arc(isoX, isoY, 1.4, 0, Math.PI * 2);
             ctx.fill();
 
             if (hasBandData || waveLift > 1.5) {
-              const bandColor = pKey === 'gpt' ? pal.brand.gpt : pKey === 'grok' ? pal.brand.grok : pKey === 'antigravity' ? pal.brand.agyGemini : pal.brand.gemini;
+              const bandColor = pal.brand[pKey] || pal.ink2;
               ctx.strokeStyle = waveLift > 4.5 ? pal.vermilion : (hasBandData ? bandColor : pal.ink2);
-              ctx.lineWidth = waveLift > 4.5 ? 1.8 : 1.25;
+              ctx.lineWidth = waveLift > 4.5 ? 1.8 : 1.2;
               ctx.beginPath();
               ctx.moveTo(isoX, isoY);
               ctx.lineTo(isoX, isoY - pinH);
@@ -2444,24 +2460,28 @@ if __name__ == "__main__":
 
               ctx.fillStyle = waveLift > 4.5 ? pal.vermilion : (hasBandData ? bandColor : pal.ink);
               ctx.beginPath();
-              ctx.arc(isoX, isoY - pinH, waveLift > 4.5 ? 2.8 : 2.1, 0, Math.PI * 2);
+              ctx.arc(isoX, isoY - pinH, waveLift > 4.5 ? 2.6 : 2.0, 0, Math.PI * 2);
               ctx.fill();
             }
           }
         }
 
-        // Band legend at bottom
-        ctx.font = '500 9px "JetBrains Mono", monospace';
+        // 5-band legend at bottom (includes both AG·G and AG·C!)
+        ctx.font = '500 8.5px "JetBrains Mono", monospace';
         const labels = [
-          { txt: `GPT ${motionState.tweens.gpt.hasData ? Math.round(motionState.tweens.gpt.val) + '%' : '—'}`, x: 8, key: 'gpt' },
-          { txt: `GROK ${motionState.tweens.grok.hasData ? Math.round(motionState.tweens.grok.val) + '%' : '—'}`, x: w * 0.27, key: 'grok' },
-          { txt: `AGY ${motionState.tweens.antigravity.hasData ? Math.round(motionState.tweens.antigravity.val) + '%' : '—'}`, x: w * 0.54, key: 'antigravity' },
-          { txt: `GEM ${motionState.tweens.gemini.hasData ? Math.round(motionState.tweens.gemini.val) + '%' : '—'}`, x: w - 58, key: 'gemini' },
+          { txt: `GPT ${motionState.tweens.gpt.hasData ? Math.round(motionState.tweens.gpt.val) + '%' : '—'}`, key: 'gpt' },
+          { txt: `GRK ${motionState.tweens.grok.hasData ? Math.round(motionState.tweens.grok.val) + '%' : '—'}`, key: 'grok' },
+          { txt: `AG·G ${motionState.tweens.agyGemini.hasData ? Math.round(motionState.tweens.agyGemini.val) + '%' : '—'}`, key: 'agyGemini' },
+          { txt: `AG·C ${motionState.tweens.agyClaude.hasData ? Math.round(motionState.tweens.agyClaude.val) + '%' : '—'}`, key: 'agyClaude' },
+          { txt: `GEM ${motionState.tweens.gemini.hasData ? Math.round(motionState.tweens.gemini.val) + '%' : '—'}`, key: 'gemini' },
         ];
-        labels.forEach((lb) => {
-          ctx.fillStyle = motionState.tweens[lb.key].hasData && lb.key === bestKey ? pal.vermilion : pal.ink3;
-          ctx.fillText(lb.txt, lb.x, h - 8);
+        const segW = (w - 12) / labels.length;
+        ctx.textAlign = 'center';
+        labels.forEach((lb, i) => {
+          ctx.fillStyle = motionState.tweens[lb.key].hasData ? (pal.brand[lb.key] || pal.ink2) : pal.ink3;
+          ctx.fillText(lb.txt, 6 + segW * (i + 0.5), h - 8);
         });
+        ctx.textAlign = 'left';
       }
 
       // PLATE 08 · FIELD PLOTTER (v = field(x, y))
@@ -2493,7 +2513,7 @@ if __name__ == "__main__":
 
         if (motionState.particles.length === 0) initFieldParticles(w, h);
 
-        const activeTw = PROVIDER_KEYS.filter((k) => motionState.tweens[k].hasData);
+        const activeTw = MOTION_POOL_KEYS.filter((k) => motionState.tweens[k].hasData);
         const hasAnyReal = activeTw.length > 0;
         const avgRemain = hasAnyReal
           ? activeTw.reduce((acc, k) => acc + motionState.tweens[k].val, 0) / activeTw.length
@@ -3740,7 +3760,7 @@ if __name__ == "__main__":
               ? 'Grok Chat / Bot / Build 与 Cursor 第一方模型共享周池'
               : key === 'antigravity'
               ? (p.detailNote || '反重力内置双模型池 · 上轨 Gemini / 下轨 Claude')
-              : 'AI Studio RPD 于 00:00 PT 清零';
+              : (p.detailNote || 'AI Studio RPD 于 00:00 PT 清零');
 
             const renderAgyBucketRow = (bucketKey, label, isWeekly, fillVar, accentVar, b) => {
               const disabled = Boolean(b && b.disabled);

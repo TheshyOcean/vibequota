@@ -8,6 +8,7 @@
 
 const STORAGE_KEY = 'vibequota_sync_data';
 const DIAG_KEY = 'vibequota_bg_diagnostics';
+const GEMINI_LOG_KEY = 'vibequota_gemini_prompt_log';
 const ALARM_NAME = 'vibequota_periodic_sync';
 
 function clampPct(n) {
@@ -224,15 +225,154 @@ async function fetchLocalAntigravityBridge() {
   }
 }
 
+async function fetchGeminiUsageSilently() {
+  const diag = { provider: 'gemini', endpoint: 'https://gemini.google.com/usage', ok: false };
+  const GEMINI_WINDOW_MS = 5 * 3600 * 1000;
+  const GEMINI_WEEK_MS = 7 * 24 * 3600 * 1000;
+  const GEMINI_PLAN_CAPS = {
+    standard: { shortCap: 25, weekCap: 150 },
+    ai_plus: { shortCap: 50, weekCap: 300 },
+    ai_pro: { shortCap: 100, weekCap: 600 },
+    ai_ultra: { shortCap: 250, weekCap: 1500 },
+  };
+
+  async function tryScrapeTab(tabId) {
+    try {
+      const resp = await chrome.tabs.sendMessage(tabId, { type: 'VIBEQUOTA_SCRAPE_NOW' });
+      if (resp && resp.result) return resp.result;
+    } catch (_err) {
+      try {
+        await chrome.scripting.executeScript({ target: { tabId }, files: ['content_scraper.js'] });
+        const resp2 = await chrome.tabs.sendMessage(tabId, { type: 'VIBEQUOTA_SCRAPE_NOW' });
+        if (resp2 && resp2.result) return resp2.result;
+      } catch (_err2) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  async function buildWebMeterFallback(planHint) {
+    const now = Date.now();
+    const stored = await chrome.storage.local.get([GEMINI_LOG_KEY]);
+    const rawLog = Array.isArray(stored[GEMINI_LOG_KEY]) ? stored[GEMINI_LOG_KEY] : [];
+    const weekLog = rawLog.filter((ts) => typeof ts === 'number' && now - ts < GEMINI_WEEK_MS);
+    const shortLog = weekLog.filter((ts) => now - ts < GEMINI_WINDOW_MS);
+    const plan = GEMINI_PLAN_CAPS[planHint] ? planHint : 'ai_pro';
+    const caps = GEMINI_PLAN_CAPS[plan];
+    const shortUsed = shortLog.length;
+    const weekUsed = weekLog.length;
+    const shortRemain = clampPct(((caps.shortCap - shortUsed) / caps.shortCap) * 100);
+    const weeklyRemain = clampPct(((caps.weekCap - weekUsed) / caps.weekCap) * 100);
+    const oldestShort = shortLog.length > 0 ? shortLog[0] : now;
+    const oldestWeek = weekLog.length > 0 ? weekLog[0] : now;
+    return {
+      plan,
+      shortRemain,
+      weeklyRemain,
+      shortResetMins: Math.max(1, Math.ceil((oldestShort + GEMINI_WINDOW_MS - now) / 60000)),
+      weeklyResetHours: Math.max(1, Math.ceil((oldestWeek + GEMINI_WEEK_MS - now) / 3600000)),
+      shortRawNote: `5h 已发 ${shortUsed}/${caps.shortCap} 次`,
+      weeklyRawNote: `本周已发 ${weekUsed}/${caps.weekCap} 次`,
+      detailNote: 'Gemini 网页 5h/周自动计次 · 已登录',
+      source: 'gemini_web_meter',
+      updatedAt: new Date(now).toISOString(),
+    };
+  }
+
+  // 1. Ensure content_scraper is attached to any already-open gemini.google.com tabs & check /usage
+  let detectedPlan = null;
+  let hasLoggedInGeminiTab = false;
+  const openTabs = await chrome.tabs.query({ url: ['https://gemini.google.com/*'] });
+  for (const t of openTabs) {
+    if (!t.id) continue;
+    hasLoggedInGeminiTab = true;
+    const res = await tryScrapeTab(t.id);
+    if (res?.parsed?.plan) detectedPlan = res.parsed.plan;
+    if (res && res.parsed && (typeof res.parsed.shortRemain === 'number' || typeof res.parsed.weeklyRemain === 'number')) {
+      diag.ok = true;
+      diag.mode = 'existing_gemini_tab';
+      diag.parsed = res.parsed;
+      return {
+        data: { ...res.parsed, source: 'gemini_usage_page', detailNote: '来自 gemini.google.com 实测', updatedAt: new Date().toISOString() },
+        diag,
+      };
+    }
+  }
+
+  // 2. Silently probe https://gemini.google.com/usage in an inactive background tab and auto-close it
+  let tempTabId = null;
+  try {
+    const created = await chrome.tabs.create({ url: 'https://gemini.google.com/usage', active: false });
+    tempTabId = created.id;
+    diag.mode = 'ephemeral_usage_probe';
+
+    const deadline = Date.now() + 7200;
+    let bouncedToLogin = false;
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 900));
+      const tabInfo = await chrome.tabs.get(tempTabId).catch(() => null);
+      const tabUrl = (tabInfo?.url || '').toLowerCase();
+      if (tabUrl.includes('accounts.google.com')) {
+        bouncedToLogin = true;
+        break;
+      }
+      if (tabUrl.includes('gemini.google.com')) {
+        hasLoggedInGeminiTab = true;
+        const res = await tryScrapeTab(tempTabId);
+        if (res?.parsed?.plan) detectedPlan = res.parsed.plan;
+        if (res && res.parsed && (typeof res.parsed.shortRemain === 'number' || typeof res.parsed.weeklyRemain === 'number')) {
+          diag.ok = true;
+          diag.parsed = res.parsed;
+          return {
+            data: { ...res.parsed, source: 'gemini_usage_page', detailNote: '来自 gemini.google.com/usage 实测', updatedAt: new Date().toISOString() },
+            diag,
+          };
+        }
+      }
+    }
+
+    if (bouncedToLogin && !hasLoggedInGeminiTab) {
+      diag.error = '尚未登录 gemini.google.com（请先在浏览器登录 Google 账号）';
+      return { data: null, diag };
+    }
+
+    // 3. Logged in to Gemini Web, but Google's /usage page did not expose numeric % for this account:
+    // seamlessly activate the live 5h + weekly prompt meter so the card tracks real prompts immediately!
+    if (hasLoggedInGeminiTab) {
+      const meterData = await buildWebMeterFallback(detectedPlan);
+      diag.ok = true;
+      diag.mode = 'gemini_web_meter';
+      diag.parsed = meterData;
+      return { data: meterData, diag };
+    }
+
+    diag.error = '未检测到已登录的 gemini.google.com 会话';
+    return { data: null, diag };
+  } catch (err) {
+    diag.error = String(err);
+    return { data: null, diag };
+  } finally {
+    if (tempTabId !== null) {
+      try {
+        await chrome.tabs.remove(tempTabId);
+      } catch (_e) {
+        /* already closed */
+      }
+    }
+  }
+}
+
 let syncInFlight = null;
 
 async function runSilentBackgroundSync() {
   if (syncInFlight) return syncInFlight;
   syncInFlight = (async () => {
-    const [gptRes, grokRes, agyRes] = await Promise.all([
+    const [gptRes, grokRes, agyRes, geminiRes] = await Promise.all([
       fetchChatGptWhamUsage(),
       fetchGrokWeeklyUsageViaDashboard(),
       fetchLocalAntigravityBridge(),
+      fetchGeminiUsageSilently(),
     ]);
 
     const nowIso = new Date().toISOString();
@@ -253,17 +393,17 @@ async function runSilentBackgroundSync() {
       nextProviders.antigravity = { ...agyRes.data };
       updatedAny = true;
     }
+    if (geminiRes.data) {
+      nextProviders.gemini = { ...geminiRes.data };
+      updatedAny = true;
+    }
 
     const diagnostics = {
       checkedAt: nowIso,
       gpt: gptRes.diag,
       grok: grokRes.diag,
       antigravity: agyRes.diag,
-      gemini: {
-        provider: 'gemini',
-        ok: Boolean(nextProviders.gemini && (typeof nextProviders.gemini.shortRemain === 'number' || typeof nextProviders.gemini.weeklyRemain === 'number')),
-        note: '在 gemini.google.com 发消息时自动按 5h 滑动窗口记账同步',
-      },
+      gemini: geminiRes.diag,
     };
 
     await chrome.storage.local.set({
