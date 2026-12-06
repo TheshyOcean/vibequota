@@ -1519,8 +1519,8 @@
                 <span>导出完整备份</span>
               </button>
               <button id="btn-reset-demo" class="btn">
-                <i data-lucide="rotate-ccw" style="width:13px;height:13px;"></i>
-                <span>恢复默认示例</span>
+                <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+                <span>清空已采集数据</span>
               </button>
             </div>
 
@@ -1632,7 +1632,7 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY = 'vibequota_atlas_state_v1';
+      const STORAGE_KEY = 'vibequota_atlas_real_v1';
 
       const PLAN_CATALOG = {
         gpt: {
@@ -1767,11 +1767,11 @@
           name: 'OpenAI Codex 重置说明 (中文)',
           url: 'https://help.openai.com/zh-hans-cn/articles/20001498-how-resets-work-in-codex',
           enabled: true,
-          http_status: 200,
-          hash: 'a7f3c91d4e0b2281',
+          http_status: null,
+          hash: '',
           previous_hash: '',
-          matched_keywords: ['全局重置', '预存重置'],
-          status: 'ok',
+          matched_keywords: [],
+          status: 'idle',
           changed: false,
           checked_at: null,
         },
@@ -1781,11 +1781,11 @@
           name: 'OpenAI 付费即时与每周重置说明',
           url: 'https://help.openai.com/en/articles/20001507-paid-weekly-work-and-codex-rate-limit-resets',
           enabled: true,
-          http_status: 200,
-          hash: '5b18e420c9a3f712',
+          http_status: null,
+          hash: '',
           previous_hash: '',
-          matched_keywords: ['banked reset', '5 hours'],
-          status: 'ok',
+          matched_keywords: [],
+          status: 'idle',
           changed: false,
           checked_at: null,
         },
@@ -1795,11 +1795,11 @@
           name: 'Google Gemini Apps 额度与限制',
           url: 'https://support.google.com/gemini/answer/16275805?hl=en',
           enabled: true,
-          http_status: 200,
-          hash: '8c4d21b90e7a65f3',
+          http_status: null,
+          hash: '',
           previous_hash: '',
-          matched_keywords: ['5 hours'],
-          status: 'ok',
+          matched_keywords: [],
+          status: 'idle',
           changed: false,
           checked_at: null,
         },
@@ -1809,11 +1809,11 @@
           name: 'Google AI Studio Gemini API 速率限制',
           url: 'https://aistudio.google.com/docs/rate-limits',
           enabled: true,
-          http_status: 200,
-          hash: '3f90a62d1b8c4e17',
+          http_status: null,
+          hash: '',
           previous_hash: '',
-          matched_keywords: ['midnight Pacific'],
-          status: 'ok',
+          matched_keywords: [],
+          status: 'idle',
           changed: false,
           checked_at: null,
         },
@@ -1823,11 +1823,11 @@
           name: 'Claude Code Pro / Max / Ultra 额度说明',
           url: 'https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-max-or-ultra-plan',
           enabled: false,
-          http_status: 200,
-          hash: 'd2e7084f91a5c309',
+          http_status: null,
+          hash: '',
           previous_hash: '',
-          matched_keywords: ['5 hours'],
-          status: 'ok',
+          matched_keywords: [],
+          status: 'idle',
           changed: false,
           checked_at: null,
         },
@@ -1837,11 +1837,11 @@
           name: 'Claude 官方免费重置说明 (Limit Reset)',
           url: 'https://support.claude.com/en/articles/17007452-what-is-a-limit-reset',
           enabled: false,
-          http_status: 200,
-          hash: '9e5c1b3074df2a68',
+          http_status: null,
+          hash: '',
           previous_hash: '',
-          matched_keywords: ['Reset for free'],
-          status: 'ok',
+          matched_keywords: [],
+          status: 'idle',
           changed: false,
           checked_at: null,
         },
@@ -1909,7 +1909,6 @@ if __name__ == "__main__":
 `;
 
       function buildDefaultState() {
-        const now = Date.now();
         return {
           activeTab: 'overview',
           chartMode: 'remain',
@@ -1922,37 +1921,38 @@ if __name__ == "__main__":
           },
           unreadAlerts: 0,
           syncMeta: {
-            source: 'manual',
+            source: 'none',
             lastSyncedAt: null,
             serverConnected: false,
             extensionConnected: false,
           },
+          // Strict real-data-only: null until real quota is captured or explicitly calibrated
           providers: {
             gpt: {
               plan: 'plus',
-              shortRemain: 63,
-              weeklyRemain: 59,
-              shortResetAt: now + 142 * 60 * 1000,
-              weeklyResetAt: now + 101 * 3600 * 1000,
+              shortRemain: null,
+              weeklyRemain: null,
+              shortResetAt: null,
+              weeklyResetAt: null,
               bankedResetAvailable: true,
-              lastUpdatedAt: now,
+              lastUpdatedAt: null,
             },
             claude: {
               plan: 'max5x',
-              shortRemain: 82,
-              weeklyRemain: 71,
-              shortResetAt: now + 215 * 60 * 1000,
-              weeklyResetAt: now + 88 * 3600 * 1000,
+              shortRemain: null,
+              weeklyRemain: null,
+              shortResetAt: null,
+              weeklyResetAt: null,
               freeResetAvailable: true,
-              lastUpdatedAt: now,
+              lastUpdatedAt: null,
             },
             gemini: {
               plan: 'ai_pro',
-              shortRemain: 91,
-              weeklyRemain: 84,
-              shortResetAt: now + 268 * 60 * 1000,
-              weeklyResetAt: now + 118 * 3600 * 1000,
-              lastUpdatedAt: now,
+              shortRemain: null,
+              weeklyRemain: null,
+              shortResetAt: null,
+              weeklyResetAt: null,
+              lastUpdatedAt: null,
             },
           },
           crawler: {
@@ -1961,16 +1961,7 @@ if __name__ == "__main__":
             keywords: ['global reset', '全局重置', 'banked reset', '预存重置', 'midnight Pacific', '5 hours'],
             lastCheckedAt: null,
             targets: JSON.parse(JSON.stringify(DEFAULT_CRAWLER_TARGETS)),
-            alerts: [
-              {
-                id: 'init-welcome',
-                provider: 'VibeQuota',
-                name: '官方重置监控已就绪',
-                message: '默认监控 OpenAI Codex 与 Google Gemini 官方额度说明页；点击“立即巡检”或启动本地同步服务即可采集实时指纹。',
-                matched_keywords: ['全局重置', 'midnight Pacific'],
-                detected_at: new Date(now).toISOString(),
-              },
-            ],
+            alerts: [],
           },
         };
       }
@@ -2025,11 +2016,11 @@ if __name__ == "__main__":
         lastTs: 0,
         clock: 0,
         gearAngle: 0,
-        ripples: [{ ox: 4, oy: 2.5, startMs: performance.now(), strength: 1.0 }],
+        ripples: [],
         tweens: {
-          gpt: { from: 63, to: 63, val: 63, startMs: 0 },
-          claude: { from: 82, to: 82, val: 82, startMs: 0 },
-          gemini: { from: 91, to: 91, val: 91, startMs: 0 },
+          gpt: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
+          claude: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
+          gemini: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
         },
         particles: [],
       };
@@ -2084,8 +2075,10 @@ if __name__ == "__main__":
       function syncMotionTargets(triggerKey) {
         const nowMs = performance.now();
         for (const k of ['gpt', 'claude', 'gemini']) {
-          const targetPct = getEffectiveRemain(k);
+          const eff = getEffectiveRemain(k);
           const tw = motionState.tweens[k];
+          tw.hasData = eff !== null;
+          const targetPct = eff !== null ? eff : 0;
           if (Math.abs(tw.to - targetPct) > 0.01) {
             tw.from = tw.val;
             tw.to = targetPct;
@@ -2172,29 +2165,33 @@ if __name__ == "__main__":
         const rowGap = plotH / 3;
 
         tracks.forEach((tr, idx) => {
-          const eff = motionState.tweens[tr.key].val / 100;
+          const tw = motionState.tweens[tr.key];
+          const hasData = Boolean(tw.hasData);
+          const eff = hasData ? tw.val / 100 : 0;
           const segStart = idx / 3;
           const segEnd = (idx + 1) / 3;
           const segT = Math.min(1, Math.max(0, (phase - segStart) / (segEnd - segStart)));
           const relayS = tr.ease(segT);
-          const isBest = tr.key === bestKey;
-          const isActiveRelay = phase >= segStart && phase < segEnd;
+          const isBest = hasData && tr.key === bestKey;
+          const isActiveRelay = hasData && phase >= segStart && phase < segEnd;
 
-          // Plot bead on S-curve at actual quota ratio
-          const bx = px0 + eff * plotW;
-          const by = py0 + (1 - easeCubicInOut(eff)) * plotH;
-          ctx.fillStyle = isBest || isActiveRelay ? pal.vermilion : pal.ink;
-          ctx.beginPath();
-          ctx.arc(bx, by, isBest ? 4 : 2.8, 0, Math.PI * 2);
-          ctx.fill();
+          // Plot bead on S-curve ONLY when provider has real data
+          if (hasData) {
+            const bx = px0 + eff * plotW;
+            const by = py0 + (1 - easeCubicInOut(eff)) * plotH;
+            ctx.fillStyle = isBest || isActiveRelay ? pal.vermilion : pal.ink;
+            ctx.beginPath();
+            ctx.arc(bx, by, isBest ? 4 : 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           // Track baseline on right
           const ty = py0 + idx * rowGap + rowGap * 0.62;
-          ctx.fillStyle = isBest ? pal.vermilion : pal.ink2;
+          ctx.fillStyle = isBest ? pal.vermilion : (hasData ? pal.ink2 : pal.ink3);
           ctx.font = '500 10px "JetBrains Mono", monospace';
           ctx.fillText(`${tr.label}`, rx0, ty - 11);
 
-          const pctStr = `${Math.round(motionState.tweens[tr.key].val)}%`;
+          const pctStr = hasData ? `${Math.round(tw.val)}%` : '—';
           ctx.textAlign = 'right';
           ctx.fillText(pctStr, rx0 + rw, ty - 11);
           ctx.textAlign = 'left';
@@ -2206,19 +2203,19 @@ if __name__ == "__main__":
           ctx.lineTo(rx0 + rw, ty);
           ctx.stroke();
 
-          // Quota fill segment
-          const qx = rx0 + eff * rw;
-          ctx.strokeStyle = isBest ? pal.vermilion : pal.ink;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(rx0, ty);
-          ctx.lineTo(qx, ty);
-          ctx.stroke();
+          if (hasData) {
+            const qx = rx0 + eff * rw;
+            ctx.strokeStyle = isBest ? pal.vermilion : pal.ink;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(rx0, ty);
+            ctx.lineTo(qx, ty);
+            ctx.stroke();
 
-          // Relay eased bead traveling along quota span
-          const beadX = rx0 + eff * rw * (state.motionEnabled ? (0.15 + 0.85 * relayS) : 1);
-          ctx.fillStyle = isActiveRelay || isBest ? pal.vermilion : pal.ink;
-          ctx.fillRect(beadX - 3, ty - 5, 6, 10);
+            const beadX = rx0 + eff * rw * (state.motionEnabled ? (0.15 + 0.85 * relayS) : 1);
+            ctx.fillStyle = isActiveRelay || isBest ? pal.vermilion : pal.ink;
+            ctx.fillRect(beadX - 3, ty - 5, 6, 10);
+          }
         });
 
         // Bottom caption inside plot
@@ -2252,22 +2249,24 @@ if __name__ == "__main__":
         // Clean expired ripples (> 4.2s old)
         motionState.ripples = motionState.ripples.filter((r) => nowMs - r.startMs < 4200);
 
-        // Ambient gentle center pulse every 3.6s if motion is enabled & no active ripple
-        if (state.motionEnabled && motionState.ripples.length === 0) {
+        const keysByBand = ['gpt', 'claude', 'gemini'];
+        const anyRealData = keysByBand.some((k) => motionState.tweens[k].hasData);
+
+        // Ambient gentle center pulse ONLY when real data exists
+        if (state.motionEnabled && anyRealData && motionState.ripples.length === 0) {
           const autoCycle = (motionState.clock % 3.6);
           if (autoCycle < 0.06) {
             motionState.ripples.push({ ox: 4, oy: 2, startMs: nowMs, strength: 0.65 });
           }
         }
 
-        const keysByBand = ['gpt', 'claude', 'gemini'];
-
         // Draw back-to-front for crisp isometric depth
         for (let gy = 0; gy < rows; gy++) {
           for (let gx = 0; gx < cols; gx++) {
             const band = Math.min(2, Math.floor(gx / 3));
             const pKey = keysByBand[band];
-            const remainRatio = motionState.tweens[pKey].val / 100;
+            const hasBandData = motionState.tweens[pKey].hasData;
+            const remainRatio = hasBandData ? motionState.tweens[pKey].val / 100 : 0;
 
             const isoX = cx + (gx - gy - (cols - rows) / 2) * stepX;
             const isoY = cy + (gx + gy - (cols + rows - 2) / 2) * stepY;
@@ -2283,9 +2282,9 @@ if __name__ == "__main__":
               }
             }
 
-            const baseH = 6 + remainRatio * 26;
+            const baseH = hasBandData ? 6 + remainRatio * 26 : 2;
             const pinH = baseH + (state.motionEnabled ? waveLift : 0);
-            const isHot = waveLift > 4.5 || pKey === bestKey;
+            const isHot = waveLift > 4.5 || (hasBandData && pKey === bestKey);
 
             // Base socket dot
             ctx.fillStyle = pal.rule;
@@ -2293,31 +2292,31 @@ if __name__ == "__main__":
             ctx.arc(isoX, isoY, 1.5, 0, Math.PI * 2);
             ctx.fill();
 
-            // Vertical isometric pin stem
-            ctx.strokeStyle = isHot ? pal.vermilion : pal.ink2;
-            ctx.lineWidth = waveLift > 4.5 ? 1.8 : 1.15;
-            ctx.beginPath();
-            ctx.moveTo(isoX, isoY);
-            ctx.lineTo(isoX, isoY - pinH);
-            ctx.stroke();
+            if (hasBandData || waveLift > 1.5) {
+              ctx.strokeStyle = isHot ? pal.vermilion : pal.ink2;
+              ctx.lineWidth = waveLift > 4.5 ? 1.8 : 1.15;
+              ctx.beginPath();
+              ctx.moveTo(isoX, isoY);
+              ctx.lineTo(isoX, isoY - pinH);
+              ctx.stroke();
 
-            // Pin head cap
-            ctx.fillStyle = waveLift > 4.5 ? pal.vermilion : pKey === bestKey ? pal.vermilion : pal.ink;
-            ctx.beginPath();
-            ctx.arc(isoX, isoY - pinH, waveLift > 4.5 ? 2.8 : 2.1, 0, Math.PI * 2);
-            ctx.fill();
+              ctx.fillStyle = isHot ? pal.vermilion : pal.ink;
+              ctx.beginPath();
+              ctx.arc(isoX, isoY - pinH, waveLift > 4.5 ? 2.8 : 2.1, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
 
         // Band legend at bottom
         ctx.font = '500 9.5px "JetBrains Mono", monospace';
         const labels = [
-          { txt: `GPT ${Math.round(motionState.tweens.gpt.val)}%`, x: 12, key: 'gpt' },
-          { txt: `CLAUDE ${Math.round(motionState.tweens.claude.val)}%`, x: w * 0.5 - 32, key: 'claude' },
-          { txt: `GEMINI ${Math.round(motionState.tweens.gemini.val)}%`, x: w - 76, key: 'gemini' },
+          { txt: `GPT ${motionState.tweens.gpt.hasData ? Math.round(motionState.tweens.gpt.val) + '%' : '—'}`, x: 12, key: 'gpt' },
+          { txt: `CLAUDE ${motionState.tweens.claude.hasData ? Math.round(motionState.tweens.claude.val) + '%' : '—'}`, x: w * 0.5 - 32, key: 'claude' },
+          { txt: `GEMINI ${motionState.tweens.gemini.hasData ? Math.round(motionState.tweens.gemini.val) + '%' : '—'}`, x: w - 76, key: 'gemini' },
         ];
         labels.forEach((lb) => {
-          ctx.fillStyle = lb.key === bestKey ? pal.vermilion : pal.ink3;
+          ctx.fillStyle = motionState.tweens[lb.key].hasData && lb.key === bestKey ? pal.vermilion : pal.ink3;
           ctx.fillText(lb.txt, lb.x, h - 8);
         });
       }
@@ -2351,21 +2350,29 @@ if __name__ == "__main__":
 
         if (motionState.particles.length === 0) initFieldParticles(w, h);
 
-        const avgRemain = (motionState.tweens.gpt.val + motionState.tweens.claude.val + motionState.tweens.gemini.val) / 3;
+        const activeTw = ['gpt', 'claude', 'gemini'].filter((k) => motionState.tweens[k].hasData);
+        const hasAnyReal = activeTw.length > 0;
+        const avgRemain = hasAnyReal
+          ? activeTw.reduce((acc, k) => acc + motionState.tweens[k].val, 0) / activeTw.length
+          : 100;
         const hasAlertDiff = state.crawler.targets.some((t) => t.changed);
-        const pressure = Math.min(1, Math.max(0, (100 - avgRemain) / 100 + (hasAlertDiff ? 0.35 : 0)));
+        const pressure = hasAnyReal || hasAlertDiff
+          ? Math.min(1, Math.max(0, (100 - avgRemain) / 100 + (hasAlertDiff ? 0.35 : 0)))
+          : 0.08;
         const speedMul = Number(state.motionParams?.fieldSpeed) || 1.1;
 
         const statusNote = document.getElementById('field-status-note');
         if (statusNote) {
           statusNote.textContent = hasAlertDiff
             ? 'DIFF TURBULENCE · 告警'
+            : !hasAnyReal
+            ? 'STANDBY · 等待真实数据'
             : avgRemain >= 60
             ? 'LAMINAR · 充裕稳态'
             : avgRemain >= 30
             ? 'CURLED · 中等负载'
             : 'TURBULENT · 紧张压力';
-          statusNote.style.color = hasAlertDiff || avgRemain < 30 ? 'var(--vermilion)' : 'var(--ink-3)';
+          statusNote.style.color = hasAlertDiff || (hasAnyReal && avgRemain < 30) ? 'var(--vermilion)' : 'var(--ink-3)';
         }
 
         ctx.clearRect(0, 0, w, h);
@@ -2561,13 +2568,14 @@ if __name__ == "__main__":
           idx,
           provider: ['gpt', 'gpt', 'claude', 'claude', 'gemini', 'gemini'][idx],
           kind: idx % 2 === 0 ? 'short' : 'weekly',
+          hasData: false,
           current: 0,
           target: 0,
           vel: 0,
           slosh: 0,
           sloshVel: 0,
-          pouring: 0,      // 0..1 stream intensity
-          pourDelay: 0,    // staggered start seconds
+          pouring: 0,
+          pourDelay: 0,
           bubbles: [],
           drops: [],
           rect: null,
@@ -2583,8 +2591,14 @@ if __name__ == "__main__":
         for (const k of keys) {
           const p = state.providers[k];
           const hasShort = Boolean(PLAN_CATALOG[k].plans[p.plan]?.hasShort);
-          const sVal = !hasShort ? (isRemain ? 100 : 0) : (isRemain ? p.shortRemain : 100 - p.shortRemain);
-          const wVal = isRemain ? p.weeklyRemain : 100 - p.weeklyRemain;
+          const sVal = !hasShort
+            ? null
+            : typeof p.shortRemain === 'number'
+            ? (isRemain ? p.shortRemain : 100 - p.shortRemain)
+            : null;
+          const wVal = typeof p.weeklyRemain === 'number'
+            ? (isRemain ? p.weeklyRemain : 100 - p.weeklyRemain)
+            : null;
           vals.push(sVal, wVal);
         }
         return vals;
@@ -2593,14 +2607,27 @@ if __name__ == "__main__":
       function syncTestTubeTargets(forcePourFromZero = false) {
         const targets = getChartTargetValues();
         tubeState.tubes.forEach((tube, i) => {
-          const nextTarget = clampPct(targets[i]);
-          if (forcePourFromZero || !tubeState.initialized) {
+          const rawTarget = targets[i];
+          const hasReal = typeof rawTarget === 'number' && !Number.isNaN(rawTarget);
+          const nextTarget = hasReal ? clampPct(rawTarget) : 0;
+          const justArrived = !tube.hasData && hasReal;
+          tube.hasData = hasReal;
+
+          if (!hasReal) {
+            tube.current = 0;
+            tube.target = 0;
+            tube.pouring = 0;
+            tube.slosh = 0;
+            tube.sloshVel = 0;
+            tube.bubbles = [];
+            tube.drops = [];
+          } else if (forcePourFromZero || !tubeState.initialized || justArrived) {
             tube.current = state.motionEnabled ? 0 : nextTarget;
             tube.target = nextTarget;
             tube.vel = 0;
             tube.slosh = state.motionEnabled ? 6.5 : 0;
             tube.sloshVel = 0;
-            tube.pourDelay = forcePourFromZero || !tubeState.initialized ? i * 0.11 : 0;
+            tube.pourDelay = (forcePourFromZero || !tubeState.initialized) ? i * 0.11 : 0;
             tube.pouring = state.motionEnabled && nextTarget > 0 ? 1 : 0;
             tube.bubbles = [];
             tube.drops = [];
@@ -2608,7 +2635,6 @@ if __name__ == "__main__":
             const delta = nextTarget - tube.target;
             tube.target = nextTarget;
             if (Math.abs(delta) > 0.5) {
-              // Excites realistic sloshing wave; rising levels reopen the pour stream
               tube.sloshVel += (delta > 0 ? 18 : -16);
               if (delta > 0) {
                 tube.pourDelay = 0;
@@ -2620,7 +2646,7 @@ if __name__ == "__main__":
         tubeState.initialized = true;
         if (!state.motionEnabled) {
           tubeState.tubes.forEach((t) => {
-            t.current = t.target;
+            t.current = t.hasData ? t.target : 0;
             t.pouring = 0;
             t.slosh = 0;
           });
@@ -2947,12 +2973,34 @@ if __name__ == "__main__":
               ctx.stroke();
             }
 
-            // Numeric readout above each test tube (tabular monospace)
-            ctx.fillStyle = isHovered || (isBestGroup && isPrimaryTube) ? pal.vermilion : pal.ink2;
+            // Numeric readout above each test tube (strict real-data-only: show '—' when empty)
+            ctx.fillStyle = !tube.hasData ? pal.ink3 : (isHovered || (isBestGroup && isPrimaryTube) ? pal.vermilion : pal.ink2);
             ctx.font = `${isHovered ? '600' : '500'} 10.5px "JetBrains Mono", monospace`;
             ctx.textAlign = 'center';
-            ctx.fillText(`${Math.round(tube.current)}%`, tx + tubeW * 0.5, ty - (tube.pouring > 0.05 ? 20 : 10));
+            ctx.fillText(tube.hasData ? `${Math.round(tube.current)}%` : '—', tx + tubeW * 0.5, ty - (tube.pouring > 0.05 ? 20 : 10));
           }
+        }
+
+        // Empty-state overlay banner when no provider has captured real data yet
+        const anyTubeHasData = tubeState.tubes.some((t) => t.hasData);
+        if (!anyTubeHasData) {
+          const msg = '暂无真实数据 · 请打开三家 Usage 页并用插件采集（或手动校准）';
+          ctx.font = '500 12px "Inter", sans-serif';
+          const mw = ctx.measureText(msg).width + 28;
+          const mh = 34;
+          const mx = padLeft + (plotW - mw) * 0.5;
+          const my = padTop + (plotH - mh) * 0.5;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') ctx.roundRect(mx, my, mw, mh, 999);
+          else ctx.rect(mx, my, mw, mh);
+          ctx.fillStyle = pal.bg;
+          ctx.fill();
+          ctx.strokeStyle = pal.rule;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = pal.ink2;
+          ctx.textAlign = 'center';
+          ctx.fillText(msg, padLeft + plotW * 0.5, my + mh * 0.5);
         }
 
         // Bottom Legend (matches original layout)
@@ -2984,7 +3032,7 @@ if __name__ == "__main__":
             const metricName = t.kind === 'short'
               ? (isRemain ? '5h 窗口剩余' : '5h 窗口已用')
               : (isRemain ? '周期总额剩余' : '周期总额已用');
-            const txt = `${pName} · ${metricName}: ${Math.round(t.target)}%`;
+            const txt = t.hasData ? `${pName} · ${metricName}: ${Math.round(t.target)}%` : `${pName} · ${metricName}: 未采集`;
             ctx.font = '500 11px "JetBrains Mono", monospace';
             const tw = ctx.measureText(txt).width + 18;
             const th = 26;
@@ -3214,17 +3262,32 @@ if __name__ == "__main__":
         }
       }
 
+      function hasProviderData(providerKey) {
+        const p = state.providers[providerKey];
+        return typeof p.shortRemain === 'number' || typeof p.weeklyRemain === 'number';
+      }
+
       function getEffectiveRemain(providerKey) {
         const p = state.providers[providerKey];
         const planMeta = PLAN_CATALOG[providerKey].plans[p.plan] || Object.values(PLAN_CATALOG[providerKey].plans)[0];
-        return planMeta.hasShort ? Math.min(p.shortRemain, p.weeklyRemain) : p.weeklyRemain;
+        const hasS = typeof p.shortRemain === 'number';
+        const hasW = typeof p.weeklyRemain === 'number';
+        if (planMeta.hasShort) {
+          if (hasS && hasW) return Math.min(p.shortRemain, p.weeklyRemain);
+          if (hasS) return p.shortRemain;
+          if (hasW) return p.weeklyRemain;
+          return null;
+        }
+        return hasW ? p.weeklyRemain : null;
       }
 
       function getRecommendedKey() {
         const keys = ['gpt', 'claude', 'gemini'];
-        return keys
-          .map((k) => ({ key: k, effective: getEffectiveRemain(k), weekly: state.providers[k].weeklyRemain }))
-          .sort((a, b) => b.effective - a.effective || b.weekly - a.weekly)[0].key;
+        const withData = keys
+          .map((k) => ({ key: k, effective: getEffectiveRemain(k), weekly: state.providers[k].weeklyRemain ?? -1 }))
+          .filter((item) => item.effective !== null)
+          .sort((a, b) => b.effective - a.effective || b.weekly - a.weekly);
+        return withData.length > 0 ? withData[0].key : null;
       }
 
       function getHealthMeta(pct) {
@@ -3272,16 +3335,20 @@ if __name__ == "__main__":
 
       function renderSyncIndicators() {
         const { serverConnected, extensionConnected, lastSyncedAt } = state.syncMeta;
-        let statusText = '示例数据 · 未同步';
+        const syncedProviders = ['gpt', 'claude', 'gemini'].filter((k) => hasProviderData(k)).length;
+        let statusText = '等待真实数据';
         let dotColor = 'var(--ink-3)';
-        if (serverConnected && lastSyncedAt) {
-          statusText = '真实数据 · Desktop 同步';
+        if (syncedProviders > 0 && serverConnected) {
+          statusText = `真实数据 (${syncedProviders}/3) · Desktop`;
           dotColor = 'var(--ok-fg)';
-        } else if (extensionConnected && lastSyncedAt) {
-          statusText = '真实数据 · 插件已同步';
+        } else if (syncedProviders > 0 && extensionConnected) {
+          statusText = `真实数据 (${syncedProviders}/3) · 插件同步`;
+          dotColor = 'var(--ok-fg)';
+        } else if (syncedProviders > 0) {
+          statusText = `已录入 (${syncedProviders}/3)`;
           dotColor = 'var(--ok-fg)';
         } else if (extensionConnected) {
-          statusText = '插件就绪 · 待采集Usage页';
+          statusText = '插件已连接 · 待采集Usage页';
           dotColor = 'var(--vermilion)';
         } else if (serverConnected) {
           statusText = '本地服务在线 · 待采集';
@@ -3320,47 +3387,71 @@ if __name__ == "__main__":
         const keys = ['gpt', 'claude', 'gemini'];
 
         const shortVals = keys
-          .filter((k) => Boolean(PLAN_CATALOG[k].plans[state.providers[k].plan]?.hasShort))
+          .filter((k) => Boolean(PLAN_CATALOG[k].plans[state.providers[k].plan]?.hasShort) && typeof state.providers[k].shortRemain === 'number')
           .map((k) => state.providers[k].shortRemain);
+        const weeklyVals = keys
+          .filter((k) => typeof state.providers[k].weeklyRemain === 'number')
+          .map((k) => state.providers[k].weeklyRemain);
 
-        const avgShort =
-          shortVals.length > 0
-            ? Math.round(shortVals.reduce((a, b) => a + b, 0) / shortVals.length)
-            : Math.round(keys.reduce((a, k) => a + state.providers[k].weeklyRemain, 0) / keys.length);
-
-        const health = getHealthMeta(avgShort);
-        document.getElementById('kpi-avg-short').textContent = `${avgShort}%`;
-        document.getElementById('kpi-avg-sub').textContent =
-          shortVals.length > 0 ? `${shortVals.length} 家开启 5h 滑动窗口` : '当前均为周 / 月周期档位';
         const hb = document.getElementById('kpi-health-badge');
-        hb.textContent = health.label;
-        hb.className = `badge ${health.cls}`;
-        document.getElementById('kpi-avg-bar').style.width = `${avgShort}%`;
+        if (shortVals.length > 0) {
+          const avgShort = Math.round(shortVals.reduce((a, b) => a + b, 0) / shortVals.length);
+          const health = getHealthMeta(avgShort);
+          document.getElementById('kpi-avg-short').textContent = `${avgShort}%`;
+          document.getElementById('kpi-avg-sub').textContent = `已采集 ${shortVals.length} 家 5h 滑动窗口`;
+          hb.textContent = health.label;
+          hb.className = `badge ${health.cls}`;
+          document.getElementById('kpi-avg-bar').style.width = `${avgShort}%`;
+        } else if (weeklyVals.length > 0) {
+          const avgW = Math.round(weeklyVals.reduce((a, b) => a + b, 0) / weeklyVals.length);
+          const health = getHealthMeta(avgW);
+          document.getElementById('kpi-avg-short').textContent = `${avgW}%`;
+          document.getElementById('kpi-avg-sub').textContent = `已采集 ${weeklyVals.length} 家周期额度`;
+          hb.textContent = health.label;
+          hb.className = `badge ${health.cls}`;
+          document.getElementById('kpi-avg-bar').style.width = `${avgW}%`;
+        } else {
+          document.getElementById('kpi-avg-short').textContent = '—';
+          document.getElementById('kpi-avg-sub').textContent = '尚未抓取到真实窗口余量';
+          hb.textContent = '未采集';
+          hb.className = 'badge';
+          document.getElementById('kpi-avg-bar').style.width = '0%';
+        }
 
         const bestKey = getRecommendedKey();
-        const bestP = state.providers[bestKey];
-        const bestHasShort = Boolean(PLAN_CATALOG[bestKey].plans[bestP.plan]?.hasShort);
-        const bestEff = getEffectiveRemain(bestKey);
-        document.getElementById('kpi-best-name').textContent = PLAN_CATALOG[bestKey].name;
-        document.getElementById('kpi-best-reason').textContent = bestHasShort
-          ? `有效余量 ${bestEff}% · 5h ${bestP.shortRemain}% / 周 ${bestP.weeklyRemain}%`
-          : `有效余量 ${bestEff}% · 无 5h 短窗口限制`;
+        if (bestKey) {
+          const bestP = state.providers[bestKey];
+          const bestHasShort = Boolean(PLAN_CATALOG[bestKey].plans[bestP.plan]?.hasShort);
+          const bestEff = getEffectiveRemain(bestKey);
+          document.getElementById('kpi-best-name').textContent = PLAN_CATALOG[bestKey].name;
+          const sTxt = typeof bestP.shortRemain === 'number' ? `${bestP.shortRemain}%` : '—';
+          const wTxt = typeof bestP.weeklyRemain === 'number' ? `${bestP.weeklyRemain}%` : '—';
+          document.getElementById('kpi-best-reason').textContent = bestHasShort
+            ? `有效余量 ${bestEff}% · 5h ${sTxt} / 周 ${wTxt}`
+            : `有效余量 ${bestEff}% · 无 5h 短窗口限制`;
+        } else {
+          document.getElementById('kpi-best-name').textContent = '待采集';
+          document.getElementById('kpi-best-reason').textContent = '抓取真实数据后自动推荐主力 Agent';
+        }
 
         let nearest = null;
         for (const k of keys) {
           const p = state.providers[k];
           const meta = PLAN_CATALOG[k].plans[p.plan];
-          if (meta?.hasShort) {
+          if (meta?.hasShort && typeof p.shortResetAt === 'number') {
             const rem = Math.max(0, p.shortResetAt - now);
             if (!nearest || rem < nearest.ms) nearest = { ms: rem, label: `${PLAN_CATALOG[k].name} · 5h 窗口` };
           }
-          const wRem = Math.max(0, p.weeklyResetAt - now);
-          if (!nearest || wRem < nearest.ms) nearest = { ms: wRem, label: `${PLAN_CATALOG[k].name} · ${meta?.periodLabel || '每周额度'}` };
+          if (typeof p.weeklyResetAt === 'number') {
+            const wRem = Math.max(0, p.weeklyResetAt - now);
+            if (!nearest || wRem < nearest.ms) nearest = { ms: wRem, label: `${PLAN_CATALOG[k].name} · ${meta?.periodLabel || '每周额度'}` };
+          }
         }
         document.getElementById('kpi-next-countdown').textContent = nearest ? formatDurationHMS(nearest.ms) : '--:--:--';
-        document.getElementById('kpi-next-provider').textContent = nearest ? nearest.label : '暂无活跃窗口';
+        document.getElementById('kpi-next-provider').textContent = nearest ? nearest.label : '等待抓取真实重置倒计时';
 
         const enabledTargets = state.crawler.targets.filter((t) => t.enabled);
+        const checkedTargets = enabledTargets.filter((t) => Boolean(t.checked_at));
         const changedCount = enabledTargets.filter((t) => t.changed).length;
         const errCount = enabledTargets.filter((t) => t.status === 'error').length;
         const pill = document.getElementById('kpi-crawler-pill');
@@ -3370,12 +3461,19 @@ if __name__ == "__main__":
         } else if (errCount > 0) {
           pill.className = 'badge badge-warn';
           pill.textContent = '部分异常';
+        } else if (checkedTargets.length === 0) {
+          pill.className = 'badge';
+          pill.textContent = '待巡检';
         } else {
           pill.className = 'badge badge-ok';
           pill.textContent = '在线监测';
         }
         document.getElementById('kpi-crawler-summary').textContent =
-          changedCount > 0 ? `${changedCount} 处官方说明变动` : `${enabledTargets.length} 个官方源正常`;
+          changedCount > 0
+            ? `${changedCount} 处官方说明变动`
+            : checkedTargets.length === 0
+            ? `${enabledTargets.length} 个官方源待首次巡检`
+            : `${checkedTargets.length} 个官方源已核验`;
         document.getElementById('kpi-crawler-time').textContent = `上次巡检: ${formatRelativeTime(state.crawler.lastCheckedAt)}`;
       }
 
@@ -3392,13 +3490,19 @@ if __name__ == "__main__":
             const p = state.providers[key];
             const planMeta = cfg.plans[p.plan] || Object.values(cfg.plans)[0];
             const effective = getEffectiveRemain(key);
-            const health = getHealthMeta(effective);
-            const isBest = key === bestKey;
+            const hasS = typeof p.shortRemain === 'number';
+            const hasW = typeof p.weeklyRemain === 'number';
+            const hasAny = hasS || hasW;
+            const health = effective !== null ? getHealthMeta(effective) : { label: '未采集', cls: '' };
+            const isBest = Boolean(bestKey && key === bestKey);
             const fillStyle = isBest ? 'var(--bar-active)' : cfg.barVar;
 
             const planOptions = Object.entries(cfg.plans)
               .map(([pid, meta]) => `<option value="${pid}" ${pid === p.plan ? 'selected' : ''}>${escapeHtml(meta.label)}</option>`)
               .join('');
+
+            const shortResetLabel = typeof p.shortResetAt === 'number' ? `${formatShortCountdown(p.shortResetAt - now)} 后刷新` : '待同步';
+            const weeklyResetLabel = typeof p.weeklyResetAt === 'number' ? `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置` : '待同步';
 
             const shortBlock = planMeta.hasShort
               ? `
@@ -3406,30 +3510,31 @@ if __name__ == "__main__":
                   <div class="row-between" style="font-size: 12px;">
                     <span style="color: var(--ink-2);">5 小时滑动窗口</span>
                     <div class="row-wrap" style="gap: 8px;">
-                      <span data-countdown-short="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${formatShortCountdown(p.shortResetAt - now)} 后刷新</span>
-                      <span class="mono" style="font-weight: 600; color: ${isBest ? 'var(--vermilion)' : 'var(--ink)'};">${p.shortRemain}%</span>
+                      <span data-countdown-short="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${shortResetLabel}</span>
+                      <span class="mono" style="font-weight: 600; color: ${!hasS ? 'var(--ink-3)' : (isBest ? 'var(--vermilion)' : 'var(--ink)')};">${hasS ? p.shortRemain + '%' : '未采集'}</span>
                     </div>
                   </div>
                   <div class="meter-track">
-                    <div class="meter-fill" style="width: ${p.shortRemain}%; background: ${fillStyle};"></div>
+                    <div class="meter-fill" style="width: ${hasS ? p.shortRemain : 0}%; background: ${fillStyle};"></div>
                   </div>
                 </div>
               `
               : `
-                <div class="row-between" style="padding: 8px 10px; border: 1px solid var(--rule); background: var(--bg); font-size: 12px;">
+                <div class="row-between" style="padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); font-size: 12px;">
                   <span style="color: var(--ink-3);">5 小时短窗口限制</span>
                   <span class="badge badge-ok">当前套餐免限</span>
                 </div>
               `;
 
-            const extraHint =
-              key === 'gpt'
-                ? p.bankedResetAvailable
-                  ? '预存重置就绪 · 余量 <80% 可兑换'
-                  : '本次周期预存重置已使用'
-                : key === 'claude'
-                ? '支持 Settings > Usage 免费重置'
-                : 'AI Studio RPD 于 00:00 PT 清零';
+            const extraHint = !hasAny
+              ? '尚未抓取到真实数据 · 请打开官网 Usage 页用插件扫描'
+              : key === 'gpt'
+              ? p.bankedResetAvailable
+                ? '预存重置就绪 · 余量 <80% 可兑换'
+                : '本次周期预存重置已使用'
+              : key === 'claude'
+              ? '支持 Settings > Usage 免费重置'
+              : 'AI Studio RPD 于 00:00 PT 清零';
 
             return `
               <article class="provider-card ${isBest ? 'is-recommended' : ''}">
@@ -3457,12 +3562,12 @@ if __name__ == "__main__":
                       <div class="row-between" style="font-size: 12px;">
                         <span style="color: var(--ink-2);">${escapeHtml(planMeta.periodLabel)}</span>
                         <div class="row-wrap" style="gap: 8px;">
-                          <span data-countdown-weekly="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置</span>
-                          <span class="mono" style="font-weight: 600;">${p.weeklyRemain}%</span>
+                          <span data-countdown-weekly="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${weeklyResetLabel}</span>
+                          <span class="mono" style="font-weight: 600; color: ${hasW ? 'var(--ink)' : 'var(--ink-3)'};">${hasW ? p.weeklyRemain + '%' : '未采集'}</span>
                         </div>
                       </div>
                       <div class="meter-track">
-                        <div class="meter-fill" style="width: ${p.weeklyRemain}%; background: ${fillStyle}; opacity: 0.72;"></div>
+                        <div class="meter-fill" style="width: ${hasW ? p.weeklyRemain : 0}%; background: ${fillStyle}; opacity: 0.72;"></div>
                       </div>
                     </div>
                   </div>
@@ -3470,8 +3575,8 @@ if __name__ == "__main__":
 
                 <div class="stack-2" style="padding-top: 12px; border-top: 1px solid var(--rule);">
                   <div class="grid-3">
-                    <button data-action="consume5" data-provider="${key}" class="btn btn-sm mono">-5% 消耗</button>
-                    <button data-action="consume15" data-provider="${key}" class="btn btn-sm mono">-15% 冲刺</button>
+                    <button data-action="consume5" data-provider="${key}" class="btn btn-sm mono" ${hasAny ? '' : 'disabled'}>-5% 消耗</button>
+                    <button data-action="consume15" data-provider="${key}" class="btn btn-sm mono" ${hasAny ? '' : 'disabled'}>-15% 冲刺</button>
                     <button data-action="calibrate" data-provider="${key}" class="btn btn-sm">校准</button>
                   </div>
                   <div style="display: flex; gap: 8px;">
@@ -3516,9 +3621,13 @@ if __name__ == "__main__":
         const now = Date.now();
 
         if (action === 'consume5' || action === 'consume15') {
+          if (!hasProviderData(key)) {
+            showToast('尚未采集到该平台真实数据，请先同步或点击“校准”录入。');
+            return;
+          }
           const delta = action === 'consume5' ? 5 : 15;
-          if (planMeta.hasShort) p.shortRemain = clampPct(p.shortRemain - delta);
-          p.weeklyRemain = clampPct(p.weeklyRemain - Math.max(1, Math.round(delta * 0.45)));
+          if (planMeta.hasShort && typeof p.shortRemain === 'number') p.shortRemain = clampPct(p.shortRemain - delta);
+          if (typeof p.weeklyRemain === 'number') p.weeklyRemain = clampPct(p.weeklyRemain - Math.max(1, Math.round(delta * 0.45)));
           p.lastUpdatedAt = now;
           saveState();
           renderAll();
@@ -3538,7 +3647,11 @@ if __name__ == "__main__":
 
         if (action === 'reset') {
           if (key === 'gpt') {
-            const eligibleValue = planMeta.hasShort ? Math.min(p.shortRemain, p.weeklyRemain) : p.weeklyRemain;
+            const eligibleValue = getEffectiveRemain('gpt');
+            if (eligibleValue === null) {
+              showToast('尚未采集到 GPT / Codex 真实余量，无法校验预存重置条件。');
+              return;
+            }
             if (eligibleValue >= 80) {
               showToast('未满足 OpenAI 官方预存重置条件：对应额度需剩余 < 80% 才可手动兑换。');
               return;
@@ -3694,6 +3807,8 @@ if __name__ == "__main__":
                 ? '<span class="badge badge-active">指纹变动 DIFF</span>'
                 : t.status === 'error'
                 ? '<span class="badge badge-warn">请求异常</span>'
+                : t.status === 'idle' || !t.checked_at
+                ? '<span class="badge">待巡检</span>'
                 : '<span class="badge badge-ok">正常</span>';
 
               const kwChips = (t.matched_keywords || [])
@@ -3988,13 +4103,18 @@ if __name__ == "__main__":
         document.getElementById('modal-weekly-label').textContent = `${planMeta.periodLabel}剩余比例`;
         document.getElementById('modal-banked-group').classList.toggle('hidden', key !== 'gpt');
 
-        document.getElementById('modal-short-range').value = String(p.shortRemain);
-        document.getElementById('modal-short-val').textContent = `${p.shortRemain}%`;
-        document.getElementById('modal-short-mins').value = String(Math.max(1, Math.round((p.shortResetAt - now) / 60000)));
+        const initShort = typeof p.shortRemain === 'number' ? p.shortRemain : 100;
+        const initWeekly = typeof p.weeklyRemain === 'number' ? p.weeklyRemain : 100;
+        const initShortMins = typeof p.shortResetAt === 'number' ? Math.max(1, Math.round((p.shortResetAt - now) / 60000)) : 300;
+        const initWeeklyHours = typeof p.weeklyResetAt === 'number' ? Math.max(1, Math.round((p.weeklyResetAt - now) / 3600000)) : 168;
 
-        document.getElementById('modal-weekly-range').value = String(p.weeklyRemain);
-        document.getElementById('modal-weekly-val').textContent = `${p.weeklyRemain}%`;
-        document.getElementById('modal-weekly-hours').value = String(Math.max(1, Math.round((p.weeklyResetAt - now) / 3600000)));
+        document.getElementById('modal-short-range').value = String(initShort);
+        document.getElementById('modal-short-val').textContent = `${initShort}%`;
+        document.getElementById('modal-short-mins').value = String(initShortMins);
+
+        document.getElementById('modal-weekly-range').value = String(initWeekly);
+        document.getElementById('modal-weekly-val').textContent = `${initWeekly}%`;
+        document.getElementById('modal-weekly-hours').value = String(initWeeklyHours);
         document.getElementById('modal-banked-check').checked = Boolean(p.bankedResetAvailable);
 
         const dlg = document.getElementById('calibration-dialog');
@@ -4107,20 +4227,20 @@ if __name__ == "__main__":
         let autoRefreshed = false;
         for (const key of ['gpt', 'claude', 'gemini']) {
           const p = state.providers[key];
-          if (p.shortResetAt <= now) {
+          if (typeof p.shortResetAt === 'number' && p.shortResetAt <= now) {
             p.shortResetAt = now + 5 * 3600 * 1000;
-            p.shortRemain = 100;
+            if (typeof p.shortRemain === 'number') p.shortRemain = 100;
             autoRefreshed = true;
           }
-          if (p.weeklyResetAt <= now) {
+          if (typeof p.weeklyResetAt === 'number' && p.weeklyResetAt <= now) {
             p.weeklyResetAt = now + 7 * 24 * 3600 * 1000;
-            p.weeklyRemain = 100;
+            if (typeof p.weeklyRemain === 'number') p.weeklyRemain = 100;
             autoRefreshed = true;
           }
           const shortEl = document.querySelector(`[data-countdown-short="${key}"]`);
-          if (shortEl) shortEl.textContent = `${formatShortCountdown(p.shortResetAt - now)} 后刷新`;
+          if (shortEl) shortEl.textContent = typeof p.shortResetAt === 'number' ? `${formatShortCountdown(p.shortResetAt - now)} 后刷新` : '待同步';
           const weeklyEl = document.querySelector(`[data-countdown-weekly="${key}"]`);
-          if (weeklyEl) weeklyEl.textContent = `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置`;
+          if (weeklyEl) weeklyEl.textContent = typeof p.weeklyResetAt === 'number' ? `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置` : '待同步';
         }
 
         if (autoRefreshed) {
@@ -4133,17 +4253,19 @@ if __name__ == "__main__":
         for (const key of ['gpt', 'claude', 'gemini']) {
           const p = state.providers[key];
           const meta = PLAN_CATALOG[key].plans[p.plan];
-          if (meta?.hasShort) {
+          if (meta?.hasShort && typeof p.shortResetAt === 'number') {
             const rem = Math.max(0, p.shortResetAt - now);
             if (!nearest || rem < nearest.ms) nearest = { ms: rem, label: `${PLAN_CATALOG[key].name} · 5h 窗口` };
           }
-          const wRem = Math.max(0, p.weeklyResetAt - now);
-          if (!nearest || wRem < nearest.ms) nearest = { ms: wRem, label: `${PLAN_CATALOG[key].name} · ${meta?.periodLabel || '每周额度'}` };
+          if (typeof p.weeklyResetAt === 'number') {
+            const wRem = Math.max(0, p.weeklyResetAt - now);
+            if (!nearest || wRem < nearest.ms) nearest = { ms: wRem, label: `${PLAN_CATALOG[key].name} · ${meta?.periodLabel || '每周额度'}` };
+          }
         }
         const kpiCd = document.getElementById('kpi-next-countdown');
         const kpiProv = document.getElementById('kpi-next-provider');
-        if (kpiCd && nearest) kpiCd.textContent = formatDurationHMS(nearest.ms);
-        if (kpiProv && nearest) kpiProv.textContent = nearest.label;
+        if (kpiCd) kpiCd.textContent = nearest ? formatDurationHMS(nearest.ms) : '--:--:--';
+        if (kpiProv) kpiProv.textContent = nearest ? nearest.label : '等待抓取真实重置倒计时';
       }
 
       function refreshIcons() {
@@ -4203,7 +4325,7 @@ if __name__ == "__main__":
           saveState();
         });
         document.getElementById('btn-trigger-ripple')?.addEventListener('click', () => {
-          triggerPinRipple(getRecommendedKey());
+          triggerPinRipple(getRecommendedKey() || 'claude');
         });
         document.getElementById('canvas-pin-field')?.addEventListener('click', (e) => {
           const rect = e.currentTarget.getBoundingClientRect();
@@ -4270,6 +4392,10 @@ if __name__ == "__main__":
         tubeCanvas?.addEventListener('click', () => {
           if (tubeState.hoverIdx >= 0) {
             const t = tubeState.tubes[tubeState.hoverIdx];
+            if (!t.hasData) {
+              showToast('该平台尚未采集到真实数据，请先通过插件采集或手动校准。');
+              return;
+            }
             t.current = 0;
             t.pourDelay = 0;
             t.pouring = 1;
@@ -4280,6 +4406,10 @@ if __name__ == "__main__":
               applyMotionToggleUI();
             }
           } else {
+            if (!tubeState.tubes.some((t) => t.hasData)) {
+              showToast('暂无真实数据，采集后将自动倾倒注入试管。');
+              return;
+            }
             renderChart(true);
           }
         });
@@ -4380,7 +4510,8 @@ if __name__ == "__main__":
           saveState();
           applyTheme();
           renderAll();
-          showToast('已恢复默认示例数据');
+          syncMotionTargets();
+          showToast('已清空所有已采集数据，恢复为等待真实数据空态');
         });
 
         document.getElementById('btn-copy-script')?.addEventListener('click', () => {
