@@ -28,6 +28,7 @@
           source: 'chrome_extension',
           synced_at: syncData.updatedAt || new Date().toISOString(),
           providers: syncData.providers,
+          ...(syncData.crawler ? { crawler: syncData.crawler } : {}),
         },
       },
       '*'
@@ -47,7 +48,7 @@
       chrome.runtime.sendMessage({ type: 'VIBEQUOTA_BG_FETCH_NOW' }, (resp) => {
         if (chrome.runtime.lastError) return;
         if (resp && resp.providers && Object.keys(resp.providers).length > 0) {
-          emitToDashboard({ providers: resp.providers, updatedAt: resp.updatedAt });
+          emitToDashboard({ providers: resp.providers, crawler: resp.crawler || null, updatedAt: resp.updatedAt });
         } else {
           pushLatestFromStorage();
         }

@@ -676,6 +676,33 @@ class SyncManager:
         self._agy_thread = threading.Thread(target=_agy_worker, name="VibeQuotaAgyCliLoop", daemon=True)
         self._agy_thread.start()
 
+    def start_crawler_only_loop(self, interval: int = 1800) -> None:
+        """Zero-Playwright periodic official docs reset monitor for --bridge-only mode."""
+
+        def _crawler_worker() -> None:
+            print("[VibeQuota] 启动官方政策文档爬虫后台巡检 (每 30 分钟)...")
+            try:
+                monitor_resets.run_once(
+                    output_path=self.crawler_status_path,
+                    webhook_url=self.webhook_url,
+                    include_claude=self.include_claude,
+                    verbose=True,
+                )
+            except Exception as exc:
+                print(f"[WARN] 官方政策巡检异常: {exc}", file=sys.stderr)
+            while not self._stop_event.wait(max(300, interval)):
+                try:
+                    monitor_resets.run_once(
+                        output_path=self.crawler_status_path,
+                        webhook_url=self.webhook_url,
+                        include_claude=self.include_claude,
+                        verbose=True,
+                    )
+                except Exception as exc:
+                    print(f"[WARN] 官方政策巡检异常: {exc}", file=sys.stderr)
+
+        threading.Thread(target=_crawler_worker, name="VibeQuotaCrawlerLoop", daemon=True).start()
+
     def _load_initial_state(self) -> Dict[str, Any]:
         if self.live_state_path.exists():
             try:
@@ -1018,6 +1045,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     if not args.bridge_only:
         manager.start_background_loop(initial_sync=not args.no_initial_sync)
+    else:
+        manager.start_crawler_only_loop(interval=1800)
     manager.start_agy_cli_loop(interval=60)
 
     server = ThreadingHTTPServer((args.host, args.port), make_handler(manager))

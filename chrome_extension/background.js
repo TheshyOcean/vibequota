@@ -210,13 +210,14 @@ async function fetchLocalAntigravityBridge() {
     }
     const json = await res.json();
     const agy = json?.payload?.providers?.antigravity;
+    const crawler = json?.payload?.crawler && Array.isArray(json.payload.crawler.targets) ? json.payload.crawler : null;
     if (agy && (typeof agy.shortRemain === 'number' || typeof agy.weeklyRemain === 'number')) {
       diag.ok = true;
       diag.parsed = agy;
-      return { data: agy, diag };
+      return { data: agy, crawler, diag };
     }
-    diag.error = '本地桥接在线但尚无反重力 Hook 记账记录（在反重力发一条对话即自动生成）';
-    return { data: null, diag };
+    diag.error = '本地桥接在线但尚无反重力额度记录';
+    return { data: null, crawler, diag };
   } catch (_err) {
     diag.error = '未启动本地桥接服务 (python3 desktop_sync_server.py --bridge-only)';
     return { data: null, diag };
@@ -398,6 +399,9 @@ async function runSilentBackgroundSync() {
       updatedAny = true;
     }
 
+    const nextCrawler = agyRes.crawler || prev.crawler || null;
+    if (agyRes.crawler) updatedAny = true;
+
     const diagnostics = {
       checkedAt: nowIso,
       gpt: gptRes.diag,
@@ -408,12 +412,13 @@ async function runSilentBackgroundSync() {
 
     await chrome.storage.local.set({
       [DIAG_KEY]: diagnostics,
-      ...(updatedAny ? { [STORAGE_KEY]: { providers: nextProviders, updatedAt: nowIso } } : {}),
+      ...(updatedAny ? { [STORAGE_KEY]: { providers: nextProviders, crawler: nextCrawler, updatedAt: nowIso } } : {}),
     });
 
     return {
       ok: updatedAny,
       providers: nextProviders,
+      crawler: nextCrawler,
       diagnostics,
       updatedAt: updatedAny ? nowIso : prev.updatedAt,
     };

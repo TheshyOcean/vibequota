@@ -18,6 +18,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
+import ssl
+import subprocess
 import sys
 import time
 import urllib.error
@@ -78,7 +81,7 @@ DEFAULT_TARGETS: List[Dict[str, Any]] = [
         "id": "google-gemini-api-limits",
         "provider": "Gemini / API",
         "name": "Google AI Studio Gemini API 速率限制",
-        "url": "https://aistudio.google.com/docs/rate-limits",
+        "url": "https://ai.google.dev/gemini-api/docs/rate-limits.md.txt",
         "default_enabled": True,
     },
     {
@@ -86,6 +89,13 @@ DEFAULT_TARGETS: List[Dict[str, Any]] = [
         "provider": "Grok / xAI",
         "name": "xAI Grok 模型与速率限制说明",
         "url": "https://docs.x.ai/docs/models",
+        "default_enabled": True,
+    },
+    {
+        "id": "antigravity-changelog",
+        "provider": "Antigravity",
+        "name": "Google Antigravity 官方更新与额度公告",
+        "url": "https://antigravity.google/docs/changelog",
         "default_enabled": True,
     },
     {
@@ -166,29 +176,95 @@ def match_keywords(clean_text: str, keywords: List[str]) -> List[str]:
     return matched
 
 
+def _build_ssl_context() -> ssl.SSLContext:
+    """Resolve a working root CA bundle on macOS/Linux (fixes Python.org missing certifi issue)."""
+    try:
+        import certifi  # type: ignore
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        pass
+    for cafile in ("/etc/ssl/cert.pem", "/private/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt"):
+        if Path(cafile).exists():
+            try:
+                return ssl.create_default_context(cafile=cafile)
+            except Exception:
+                pass
+    return ssl.create_default_context()
+
+
+def _fetch_via_curl(url: str, timeout: int = 20) -> tuple[int, str, Optional[str]]:
+    curl_bin = shutil.which("curl")
+    if not curl_bin:
+        return 0, "", "curl not available"
+    marker = "__VIBEQUOTA_HTTP_CODE__:"
+    try:
+        proc = subprocess.run(
+            [
+                curl_bin,
+                "-sS",
+                "-L",
+                "--max-time",
+                str(timeout),
+                "-H",
+                f"User-Agent: {REQUEST_HEADERS['User-Agent']}",
+                "-H",
+                f"Accept: {REQUEST_HEADERS['Accept']}",
+                "-H",
+                f"Accept-Language: {REQUEST_HEADERS['Accept-Language']}",
+                "-w",
+                f"\n{marker}%{{http_code}}",
+                url,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=timeout + 5,
+            check=False,
+        )
+        out = proc.stdout or ""
+        if marker in out:
+            body, code_str = out.rsplit(marker, 1)
+            code = int(code_str.strip() or 0)
+            if 200 <= code < 400:
+                return code, body, None
+            return code, body, f"HTTP {code}"
+        err = (proc.stderr or "").strip() or f"curl exited {proc.returncode}"
+        return 0, "", err
+    except Exception as exc:
+        return 0, "", str(exc)
+
+
 def fetch_url(url: str, timeout: int = 20) -> tuple[int, str, Optional[str]]:
     """Fetch a URL and return (http_status, body_text, error_message)."""
     if requests is not None:
         try:
             resp = requests.get(url, headers=REQUEST_HEADERS, timeout=timeout)
-            return resp.status_code, resp.text, None
-        except Exception as exc:
-            return 0, "", str(exc)
+            if 200 <= resp.status_code < 400:
+                return resp.status_code, resp.text, None
+        except Exception:
+            pass
 
     req = urllib.request.Request(url, headers=REQUEST_HEADERS)
+    ssl_ctx = _build_ssl_context()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=ssl_ctx) as resp:
             status = getattr(resp, "status", 200)
             charset = resp.headers.get_content_charset() or "utf-8"
             body = resp.read().decode(charset, errors="replace")
             return int(status), body, None
     except urllib.error.HTTPError as exc:
+        # Try native curl fallback if server returned 403/5xx (e.g. TLS fingerprint check)
+        c_status, c_body, c_err = _fetch_via_curl(url, timeout=timeout)
+        if c_err is None and 200 <= c_status < 400:
+            return c_status, c_body, None
         try:
             body = exc.read().decode("utf-8", errors="replace")
         except Exception:
             body = ""
         return int(exc.code), body, f"HTTP {exc.code}: {exc.reason}"
     except Exception as exc:
+        c_status, c_body, c_err = _fetch_via_curl(url, timeout=timeout)
+        if c_err is None and 200 <= c_status < 400:
+            return c_status, c_body, None
         return 0, "", str(exc)
 
 
@@ -263,7 +339,7 @@ def send_webhook(webhook_url: str, title: str, lines: List[str], alerts: Optiona
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=_build_ssl_context()) as resp:
             status = getattr(resp, "status", 200)
             return 200 <= int(status) < 300, f"HTTP {status}"
     except Exception as exc:
