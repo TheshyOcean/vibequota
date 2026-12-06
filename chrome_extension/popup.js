@@ -1,7 +1,7 @@
 const STORAGE_KEY = 'vibequota_sync_data';
 
 const TARGET_URLS = [
-  'https://chatgpt.com/#settings/Usage',
+  'https://chatgpt.com/codex/settings/usage',
   'https://claude.ai/settings/usage',
   'https://gemini.google.com/app',
 ];
@@ -11,7 +11,7 @@ function formatProviderMetric(item) {
   const parts = [];
   if (typeof item.shortRemain === 'number') parts.push(`5h ${item.shortRemain}%`);
   if (typeof item.weeklyRemain === 'number') parts.push(`周 ${item.weeklyRemain}%`);
-  return parts.length > 0 ? parts.join(' · ') : '已访问';
+  return parts.length > 0 ? parts.join(' · ') : '已访问(未见%)';
 }
 
 function setStatus(text) {
@@ -29,7 +29,7 @@ function renderStorage() {
 
     if (data?.updatedAt) {
       const dt = new Date(data.updatedAt);
-      setStatus(`上次采集: ${dt.toLocaleTimeString()} · 打开本地看板将自动同步`);
+      setStatus(`上次真实采集: ${dt.toLocaleTimeString()} · 刷新看板即可自动覆盖示例数据`);
     }
   });
 }
@@ -41,47 +41,57 @@ async function scanExistingTabs() {
       'https://chatgpt.com/*',
       'https://claude.ai/*',
       'https://gemini.google.com/*',
+      'https://aistudio.google.com/*',
     ],
   });
 
   if (tabs.length === 0) {
-    setStatus('未检测到已打开的三家页面，请点击上方按钮一键打开。');
+    setStatus('未检测到已打开的三家页面，请先点击上方按钮一键打开并切到对应标签加载。');
     return;
   }
 
   let captured = 0;
+  const details = [];
   for (const tab of tabs) {
     if (!tab.id) continue;
+    let resp = null;
     try {
-      const resp = await chrome.tabs.sendMessage(tab.id, { type: 'VIBEQUOTA_SCRAPE_NOW' });
-      if (resp && resp.ok) captured += 1;
+      resp = await chrome.tabs.sendMessage(tab.id, { type: 'VIBEQUOTA_SCRAPE_NOW' });
     } catch (_err) {
-      // Content script may not be loaded yet if tab was opened before extension install
       try {
         await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           files: ['content_scraper.js'],
         });
-        const resp2 = await chrome.tabs.sendMessage(tab.id, { type: 'VIBEQUOTA_SCRAPE_NOW' });
-        if (resp2 && resp2.ok) captured += 1;
+        resp = await chrome.tabs.sendMessage(tab.id, { type: 'VIBEQUOTA_SCRAPE_NOW' });
       } catch (_err2) {
         /* ignore restricted tab */
       }
+    }
+    if (resp && resp.ok) {
+      captured += 1;
+      details.push(`${resp.result.provider}:OK`);
+    } else if (resp && resp.result) {
+      details.push(`${resp.result.provider}:未匹配%`);
     }
   }
 
   setTimeout(() => {
     renderStorage();
-    setStatus(`扫描完成，成功提取 ${captured} / ${tabs.length} 个标签页的额度信息。`);
-  }, 400);
+    if (captured > 0) {
+      setStatus(`成功提取 ${captured}/${tabs.length} 个标签 (${details.join(', ')})，已自动同步！`);
+    } else {
+      setStatus(`扫描了 ${tabs.length} 个标签但未识别到百分比 (${details.join(', ')})，请确认页面已停留在 Usage 用量页且已登录。`);
+    }
+  }, 450);
 }
 
 async function openAllUsagePages() {
-  setStatus('正在打开 ChatGPT / Claude / Gemini Usage 页面...');
-  for (const url of TARGET_URLS) {
-    await chrome.tabs.create({ url, active: false });
+  setStatus('正在打开 Codex / Claude / Gemini 页面...');
+  for (let i = 0; i < TARGET_URLS.length; i++) {
+    await chrome.tabs.create({ url: TARGET_URLS[i], active: i === 0 });
   }
-  setStatus('已打开 3 个页面，待页面加载完毕后将自动采集并同步至看板。');
+  setStatus('已打开 3 个标签页：请依次点开加载 Usage 页，页面渲染后将自动采集并推送到看板。');
 }
 
 function exportSyncJson() {

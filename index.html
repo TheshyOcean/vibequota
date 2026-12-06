@@ -3272,13 +3272,19 @@ if __name__ == "__main__":
 
       function renderSyncIndicators() {
         const { serverConnected, extensionConnected, lastSyncedAt } = state.syncMeta;
-        let statusText = '本地手动模式';
+        let statusText = '示例数据 · 未同步';
         let dotColor = 'var(--ink-3)';
-        if (serverConnected) {
-          statusText = 'Desktop 自动同步中';
+        if (serverConnected && lastSyncedAt) {
+          statusText = '真实数据 · Desktop 同步';
+          dotColor = 'var(--ok-fg)';
+        } else if (extensionConnected && lastSyncedAt) {
+          statusText = '真实数据 · 插件已同步';
           dotColor = 'var(--ok-fg)';
         } else if (extensionConnected) {
-          statusText = 'Chrome 插件已桥接';
+          statusText = '插件就绪 · 待采集Usage页';
+          dotColor = 'var(--vermilion)';
+        } else if (serverConnected) {
+          statusText = '本地服务在线 · 待采集';
           dotColor = 'var(--vermilion)';
         }
 

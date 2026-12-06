@@ -12,6 +12,7 @@
     "https://chatgpt.com/*",
     "https://claude.ai/*",
     "https://gemini.google.com/*",
+    "https://aistudio.google.com/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
@@ -20,7 +21,8 @@
       "matches": [
         "https://chatgpt.com/*",
         "https://claude.ai/*",
-        "https://gemini.google.com/*"
+        "https://gemini.google.com/*",
+        "https://aistudio.google.com/*"
       ],
       "js": [
         "content_scraper.js"
