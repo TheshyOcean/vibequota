@@ -1771,7 +1771,7 @@
           vendor: '反重力 · 双模型池',
           plateNo: 'C · 03',
           shortWindowLabel: 'Gemini 模型池',
-          cliCmd: 'agy --help',
+          cliCmd: 'agy usage --json',
           cliLabel: 'Antigravity CLI',
           brandHexVar: '--brand-agy-gemini',
           secondaryBrandHexVar: '--brand-agy-claude',
@@ -3697,7 +3697,7 @@ if __name__ == "__main__":
               : key === 'grok'
               ? 'Grok Chat / Bot / Build 与 Cursor 第一方模型共享周池'
               : key === 'antigravity'
-              ? '反重力内置双模型池 · 上轨 Gemini / 下轨 Claude'
+              ? (p.detailNote || '反重力内置双模型池 · 上轨 Gemini / 下轨 Claude')
               : 'AI Studio RPD 于 00:00 PT 清零';
 
             return `
@@ -4107,12 +4107,28 @@ if __name__ == "__main__":
               target.weeklyRemain = clampPct(incoming.weeklyRemain);
               updatedCount += 1;
             }
-            if (typeof incoming.shortRawNote === 'string') target.shortRawNote = incoming.shortRawNote;
-            if (typeof incoming.weeklyRawNote === 'string') target.weeklyRawNote = incoming.weeklyRawNote;
-            if (typeof incoming.shortResetMins === 'number' && incoming.shortResetMins > 0) {
+            if (typeof incoming.shortRawNote === 'string') target.shortRawNote = incoming.shortRawNote || null;
+            else if (incoming.shortRawNote === null) target.shortRawNote = null;
+            if (typeof incoming.weeklyRawNote === 'string') target.weeklyRawNote = incoming.weeklyRawNote || null;
+            else if (incoming.weeklyRawNote === null) target.weeklyRawNote = null;
+            if (typeof incoming.detailNote === 'string') target.detailNote = incoming.detailNote || null;
+            else if (incoming.detailNote === null) target.detailNote = null;
+
+            const parsedShortIso = typeof incoming.shortResetAtIso === 'string' ? Date.parse(incoming.shortResetAtIso) : NaN;
+            if (Number.isFinite(parsedShortIso) && parsedShortIso > now) {
+              target.shortResetAt = parsedShortIso;
+            } else if (typeof incoming.shortResetAtMs === 'number' && incoming.shortResetAtMs > now) {
+              target.shortResetAt = incoming.shortResetAtMs;
+            } else if (typeof incoming.shortResetMins === 'number' && incoming.shortResetMins > 0) {
               target.shortResetAt = now + incoming.shortResetMins * 60 * 1000;
             }
-            if (typeof incoming.weeklyResetHours === 'number' && incoming.weeklyResetHours > 0) {
+
+            const parsedWeeklyIso = typeof incoming.weeklyResetAtIso === 'string' ? Date.parse(incoming.weeklyResetAtIso) : NaN;
+            if (Number.isFinite(parsedWeeklyIso) && parsedWeeklyIso > now) {
+              target.weeklyResetAt = parsedWeeklyIso;
+            } else if (typeof incoming.weeklyResetAtMs === 'number' && incoming.weeklyResetAtMs > now) {
+              target.weeklyResetAt = incoming.weeklyResetAtMs;
+            } else if (typeof incoming.weeklyResetHours === 'number' && incoming.weeklyResetHours > 0) {
               target.weeklyResetAt = now + incoming.weeklyResetHours * 3600 * 1000;
             }
             if (typeof incoming.plan === 'string' && PLAN_CATALOG[key].plans[incoming.plan]) {

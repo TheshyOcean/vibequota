@@ -14,6 +14,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -72,6 +74,219 @@ def utc_now_iso() -> str:
 
 def _clamp_pct(val: float) -> int:
     return max(0, min(100, int(round(val))))
+
+
+def find_agy_cli() -> Optional[str]:
+    """Locate the official Antigravity CLI (`agy`) binary across standard macOS/Linux/Windows paths."""
+    found = shutil.which("agy")
+    if found:
+        return found
+    candidates = [
+        Path.home() / ".local" / "bin" / "agy",
+        Path("/opt/homebrew/bin/agy"),
+        Path("/usr/local/bin/agy"),
+        Path.home() / ".antigravity" / "bin" / "agy",
+    ]
+    for path in candidates:
+        if path.exists() and os.access(path, os.X_OK):
+            return str(path)
+    return None
+
+
+def _parse_iso_utc(iso_str: Optional[str]) -> Optional[datetime]:
+    if not iso_str or not isinstance(iso_str, str):
+        return None
+    try:
+        cleaned = iso_str.strip()
+        if cleaned.endswith("Z"):
+            cleaned = cleaned[:-1] + "+00:00"
+        dt = datetime.fromisoformat(cleaned)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def parse_agy_usage_json(raw_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """
+    Parse the official `agy usage --json` output into VibeQuota's dual-pool Antigravity payload.
+    Handles both 5-hour and weekly buckets per group, including `disabled: true` when weekly cap is hit.
+    """
+    if not isinstance(raw_data, dict):
+        return None
+    groups = raw_data.get("command", {}).get("data", {}).get("groups")
+    if not isinstance(groups, list) or not groups:
+        return None
+
+    now_dt = datetime.now(timezone.utc)
+
+    def summarize_group(group: Dict[str, Any]) -> Dict[str, Any]:
+        buckets = group.get("buckets") or []
+        b5h = next((b for b in buckets if isinstance(b, dict) and (b.get("window") == "5h" or "5h" in str(b.get("id", "")).lower())), None)
+        bwk = next((b for b in buckets if isinstance(b, dict) and (b.get("window") == "weekly" or "weekly" in str(b.get("id", "")).lower())), None)
+
+        b5h_disabled = bool(b5h and b5h.get("disabled"))
+        pct_5h: Optional[int] = None
+        if b5h and not b5h_disabled and isinstance(b5h.get("remaining_fraction"), (int, float)):
+            pct_5h = _clamp_pct(float(b5h["remaining_fraction"]) * 100.0)
+
+        pct_wk: Optional[int] = None
+        if bwk and isinstance(bwk.get("remaining_fraction"), (int, float)):
+            pct_wk = _clamp_pct(float(bwk["remaining_fraction"]) * 100.0)
+
+        effective: Optional[int] = None
+        active_reset_iso: Optional[str] = None
+        binding_window = "5h"
+
+        if pct_wk == 0 or b5h_disabled:
+            effective = pct_wk if pct_wk is not None else 0
+            active_reset_iso = bwk.get("reset_time") if isinstance(bwk, dict) else None
+            binding_window = "weekly"
+        elif pct_5h is not None and pct_wk is not None:
+            if pct_5h <= pct_wk:
+                effective = pct_5h
+                active_reset_iso = b5h.get("reset_time") if isinstance(b5h, dict) else None
+                binding_window = "5h"
+            else:
+                effective = pct_wk
+                active_reset_iso = bwk.get("reset_time") if isinstance(bwk, dict) else None
+                binding_window = "weekly"
+        elif pct_5h is not None:
+            effective = pct_5h
+            active_reset_iso = b5h.get("reset_time") if isinstance(b5h, dict) else None
+            binding_window = "5h"
+        elif pct_wk is not None:
+            effective = pct_wk
+            active_reset_iso = bwk.get("reset_time") if isinstance(bwk, dict) else None
+            binding_window = "weekly"
+
+        reset_dt = _parse_iso_utc(active_reset_iso)
+        reset_mins: Optional[int] = None
+        reset_hours: Optional[int] = None
+        if reset_dt is not None:
+            diff_sec = max(60.0, (reset_dt - now_dt).total_seconds())
+            reset_mins = max(1, int((diff_sec + 59) // 60))
+            reset_hours = max(1, int((diff_sec + 3599) // 3600))
+
+        return {
+            "effective": effective,
+            "pct_5h": pct_5h,
+            "pct_wk": pct_wk,
+            "b5h_disabled": b5h_disabled,
+            "binding_window": binding_window,
+            "reset_iso": active_reset_iso,
+            "reset_mins": reset_mins,
+            "reset_hours": reset_hours,
+        }
+
+    gem_group = next((g for g in groups if isinstance(g, dict) and "gemini" in str(g.get("name", "")).lower()), groups[0])
+    cld_group = next(
+        (g for g in groups if isinstance(g, dict) and any(k in str(g.get("name", "")).lower() for k in ("claude", "3p", "gpt"))),
+        groups[1] if len(groups) > 1 else None,
+    )
+
+    gem = summarize_group(gem_group) if isinstance(gem_group, dict) else None
+    cld = summarize_group(cld_group) if isinstance(cld_group, dict) else None
+    if not gem and not cld:
+        return None
+
+    out: Dict[str, Any] = {
+        "source": "antigravity_cli",
+        "shortRawNote": "",
+        "weeklyRawNote": "",
+        "updatedAt": utc_now_iso(),
+    }
+
+    note_parts: List[str] = []
+    if gem and gem["effective"] is not None:
+        out["shortRemain"] = gem["effective"]
+        if gem["reset_iso"]:
+            out["shortResetAtIso"] = gem["reset_iso"]
+        if gem["reset_mins"] is not None:
+            out["shortResetMins"] = gem["reset_mins"]
+        if gem["b5h_disabled"]:
+            note_parts.append(f"Gemini 周余 {gem['effective']}%（已触周限）")
+        elif gem["pct_5h"] is not None and gem["pct_wk"] is not None:
+            note_parts.append(f"Gemini 5h {gem['pct_5h']}% · 周余 {gem['pct_wk']}%")
+        else:
+            note_parts.append(f"Gemini {gem['effective']}%")
+
+    if cld and cld["effective"] is not None:
+        out["weeklyRemain"] = cld["effective"]
+        if cld["reset_iso"]:
+            out["weeklyResetAtIso"] = cld["reset_iso"]
+        if cld["reset_hours"] is not None:
+            out["weeklyResetHours"] = cld["reset_hours"]
+        if cld["b5h_disabled"] or cld["pct_wk"] == 0:
+            note_parts.append(f"Claude 周余 {cld['effective']}%（已触周限）")
+        elif cld["pct_5h"] is not None and cld["pct_wk"] is not None:
+            note_parts.append(f"Claude 5h {cld['pct_5h']}% · 周余 {cld['pct_wk']}%")
+        else:
+            note_parts.append(f"Claude {cld['effective']}%")
+
+    if note_parts:
+        out["detailNote"] = "官方 CLI 实测 · " + " ｜ ".join(note_parts)
+
+    return out
+
+
+def fetch_antigravity_cli_usage(timeout_sec: int = 18) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+    """Run official `agy usage --json` and return (parsed_provider_data, diagnostics)."""
+    checked_at = utc_now_iso()
+    agy_bin = find_agy_cli()
+    if not agy_bin:
+        return None, {
+            "status": "cli_missing",
+            "message": "未检测到官方 agy CLI，回退至 Hook 记账模式",
+            "checked_at": checked_at,
+        }
+    try:
+        proc = subprocess.run(
+            [agy_bin, "usage", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=timeout_sec,
+            check=False,
+        )
+        if proc.returncode != 0:
+            err_msg = (proc.stderr or proc.stdout or "").strip()
+            return None, {
+                "status": "cli_error",
+                "binary": agy_bin,
+                "returncode": proc.returncode,
+                "message": err_msg[:300] or f"agy usage exited with {proc.returncode}",
+                "checked_at": checked_at,
+            }
+        raw = json.loads(proc.stdout.strip())
+        parsed = parse_agy_usage_json(raw)
+        if not parsed:
+            return None, {
+                "status": "parse_empty",
+                "binary": agy_bin,
+                "message": "agy usage --json 未返回可解析的额度组",
+                "checked_at": checked_at,
+            }
+        return parsed, {
+            "status": "ok",
+            "binary": agy_bin,
+            "parsed": parsed,
+            "checked_at": checked_at,
+        }
+    except subprocess.TimeoutExpired:
+        return None, {
+            "status": "timeout",
+            "binary": agy_bin,
+            "message": f"agy usage --json 超时 ({timeout_sec}s)",
+            "checked_at": checked_at,
+        }
+    except Exception as exc:
+        return None, {
+            "status": "error",
+            "binary": agy_bin,
+            "message": str(exc),
+            "checked_at": checked_at,
+        }
 
 
 def parse_countdown_minutes(text: str) -> Optional[int]:
@@ -390,9 +605,53 @@ class SyncManager:
         self.include_claude = include_claude
         self.interval = max(60, interval)
         self._lock = threading.Lock()
+        self._agy_lock = threading.Lock()
+        self._last_agy_cli_ts: float = 0.0
         self._stop_event = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        self._agy_thread: Optional[threading.Thread] = None
         self.state: Dict[str, Any] = self._load_initial_state()
+
+    def refresh_antigravity_cli(self, force: bool = False) -> Optional[Dict[str, Any]]:
+        """Query official `agy usage --json` (throttled unless force=True) and persist exact quota."""
+        now_ts = time.time()
+        if not force and (now_ts - self._last_agy_cli_ts) < 25:
+            return self.state.get("payload", {}).get("providers", {}).get("antigravity")
+        if not self._agy_lock.acquire(blocking=False):
+            return self.state.get("payload", {}).get("providers", {}).get("antigravity")
+        try:
+            self._last_agy_cli_ts = time.time()
+            parsed, diag = fetch_antigravity_cli_usage()
+            payload = self.state.setdefault("payload", {})
+            payload.setdefault("diagnostics", {})["antigravity_cli"] = diag
+            if parsed:
+                payload.setdefault("providers", {})["antigravity"] = parsed
+                payload["synced_at"] = utc_now_iso()
+                tmp = self.live_state_path.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2), encoding="utf-8")
+                tmp.replace(self.live_state_path)
+                print(
+                    f"[VibeQuota] 官方 agy CLI 同步成功: "
+                    f"Gemini={parsed.get('shortRemain')}% / Claude={parsed.get('weeklyRemain')}%"
+                )
+            elif diag.get("status") not in ("cli_missing",):
+                print(f"[WARN] agy usage --json 同步失败: {diag.get('message')}", file=sys.stderr)
+            return parsed
+        finally:
+            self._agy_lock.release()
+
+    def start_agy_cli_loop(self, interval: int = 60) -> None:
+        if not find_agy_cli():
+            return
+
+        def _agy_worker() -> None:
+            print("[VibeQuota] 检测到官方 agy CLI，已启动 60s 官方精确额度轮询...")
+            self.refresh_antigravity_cli(force=True)
+            while not self._stop_event.wait(max(30, interval)):
+                self.refresh_antigravity_cli(force=True)
+
+        self._agy_thread = threading.Thread(target=_agy_worker, name="VibeQuotaAgyCliLoop", daemon=True)
+        self._agy_thread.start()
 
     def _load_initial_state(self) -> Dict[str, Any]:
         if self.live_state_path.exists():
@@ -464,15 +723,26 @@ class SyncManager:
             self._lock.release()
 
     def get_state(self) -> Dict[str, Any]:
-        # Always reload live_quota_state.json from disk so external writers (e.g. agy_hook_tracker.py) appear instantly
+        # Always reload live_quota_state.json from disk, while keeping official `antigravity_cli` above hook estimates
         state_copy = json.loads(json.dumps(self.state))
+        mem_agy = state_copy.get("payload", {}).get("providers", {}).get("antigravity")
         if self.live_state_path.exists():
             try:
                 disk_state = json.loads(self.live_state_path.read_text(encoding="utf-8"))
                 if isinstance(disk_state, dict) and disk_state.get("type") == "VIBEQUOTA_LIVE_SYNC":
                     disk_providers = disk_state.get("payload", {}).get("providers", {})
                     if isinstance(disk_providers, dict):
-                        state_copy.setdefault("payload", {}).setdefault("providers", {}).update(disk_providers)
+                        target_provs = state_copy.setdefault("payload", {}).setdefault("providers", {})
+                        for k, v in disk_providers.items():
+                            if (
+                                k == "antigravity"
+                                and isinstance(mem_agy, dict)
+                                and mem_agy.get("source") == "antigravity_cli"
+                                and isinstance(v, dict)
+                                and v.get("source") != "antigravity_cli"
+                            ):
+                                continue
+                            target_provs[k] = v
                     if disk_state.get("payload", {}).get("synced_at"):
                         state_copy["payload"]["synced_at"] = disk_state["payload"]["synced_at"]
             except Exception:
@@ -602,8 +872,18 @@ def make_handler(manager: SyncManager):
             if path == "/api/trigger-sync":
                 run_pw = bool(body.get("playwright", True))
                 run_cr = bool(body.get("crawler", True))
+                manager.refresh_antigravity_cli(force=True)
                 state = manager.run_sync_cycle(run_playwright=run_pw, run_crawler=run_cr)
                 self._send_json(state, 200)
+                return
+
+            if path == "/api/refresh-agy":
+                threading.Thread(
+                    target=manager.refresh_antigravity_cli,
+                    kwargs={"force": True},
+                    daemon=True,
+                ).start()
+                self._send_json({"ok": True, "queued": True, "cli": bool(find_agy_cli())}, 202)
                 return
 
             if path == "/api/crawler/run":
@@ -715,11 +995,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     if not args.bridge_only:
         manager.start_background_loop(initial_sync=not args.no_initial_sync)
+    manager.start_agy_cli_loop(interval=60)
 
     server = ThreadingHTTPServer((args.host, args.port), make_handler(manager))
     url = f"http://{args.host}:{args.port}/"
     print("=" * 68)
-    mode_label = "轻量 Hook 桥接模式 (--bridge-only)" if args.bridge_only else f"后台巡检间隔: {manager.interval}s"
+    agy_mode = " + 官方 agy CLI 精确同步 (60s)" if find_agy_cli() else ""
+    mode_label = (f"轻量桥接模式 (--bridge-only){agy_mode}") if args.bridge_only else f"后台巡检间隔: {manager.interval}s{agy_mode}"
     print(f"VibeQuota 本地看板与同步服务已启动: {url}")
     print(f"{mode_label} | 状态文件: {LIVE_STATE_PATH.name}")
     print("按 Ctrl+C 停止服务。")

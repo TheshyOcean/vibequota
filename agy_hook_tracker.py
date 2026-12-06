@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import time
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
@@ -46,6 +48,34 @@ def atomic_write_json(path: Path, data: Dict[str, Any]) -> None:
     tmp.replace(path)
 
 
+def has_agy_cli() -> bool:
+    if shutil.which("agy"):
+        return True
+    for p in (
+        Path.home() / ".local" / "bin" / "agy",
+        Path("/opt/homebrew/bin/agy"),
+        Path("/usr/local/bin/agy"),
+        Path.home() / ".antigravity" / "bin" / "agy",
+    ):
+        if p.exists() and os.access(p, os.X_OK):
+            return True
+    return False
+
+
+def ping_local_bridge_refresh() -> None:
+    try:
+        req = urllib.request.Request(
+            "http://127.0.0.1:8787/api/refresh-agy",
+            data=b"{}",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=0.35):
+            pass
+    except Exception:
+        pass
+
+
 def record_invocation(payload: Dict[str, Any]) -> None:
     now_ts = time.time()
     now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
@@ -67,6 +97,12 @@ def record_invocation(payload: Dict[str, Any]) -> None:
     log_data["claude"] = [t for t in log_data["claude"] if now_ts - t < WINDOW_SEC]
     log_data[pool].append(now_ts)
     atomic_write_json(USAGE_LOG_PATH, log_data)
+
+    # If official `agy` CLI is installed, NEVER overwrite exact official quota with count-based estimates;
+    # instead nudge the local bridge server to run `agy usage --json` asynchronously.
+    if has_agy_cli():
+        ping_local_bridge_refresh()
+        return
 
     gem_used = len(log_data["gemini"])
     cld_used = len(log_data["claude"])
