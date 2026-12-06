@@ -223,21 +223,45 @@
     return false;
   }
 
+  function collectVisibleText(root) {
+    if (!root) return '';
+    let out = root.innerText || '';
+    // Also traverse open Shadow DOM trees if a provider renders usage inside custom elements
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    let node = walker.nextNode();
+    let shadowCount = 0;
+    while (node && shadowCount < 40) {
+      if (node.shadowRoot) {
+        shadowCount += 1;
+        out += '\n' + (node.shadowRoot.textContent || '');
+      }
+      node = walker.nextNode();
+    }
+    return out;
+  }
+
   function scrapeAndPersist(force = false) {
     const provider = detectProvider();
     if (!provider) return null;
 
-    const text = document.body ? document.body.innerText || '' : '';
+    const text = document.body ? collectVisibleText(document.body) : '';
     if (!force && !isLikelyUsageView(provider, text)) return null;
 
     const parsed = parseQuotaText(text, provider);
     const hasMetrics = typeof parsed.shortRemain === 'number' || typeof parsed.weeklyRemain === 'number';
     if (!hasMetrics) {
+      // Extract lines around '%' or quota keywords for easy troubleshooting
+      const interesting = text
+        .split(/\r?\n/)
+        .map((l) => l.replace(/\s+/g, ' ').trim())
+        .filter((l) => l && /(%|limit|usage|reset|quota|剩余|已用|限额|额度|上限|重置)/i.test(l))
+        .slice(0, 12)
+        .join(' | ');
       return {
         provider,
         parsed: {},
         url: window.location.href,
-        sample: text.replace(/\s+/g, ' ').trim().slice(0, 220),
+        sample: (interesting || text.replace(/\s+/g, ' ').trim()).slice(0, 320),
       };
     }
 
@@ -281,14 +305,19 @@
     obsTimer = setTimeout(() => {
       obsTimer = null;
       scrapeAndPersist(false);
-    }, 600);
+    }, 200);
   });
 
   if (document.body) {
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  setTimeout(() => scrapeAndPersist(false), 1500);
-  setTimeout(() => scrapeAndPersist(false), 4500);
-  setInterval(() => scrapeAndPersist(false), 25000);
+  // Capture transient usage popovers immediately after user clicks inside the page
+  document.addEventListener('click', () => {
+    setTimeout(() => scrapeAndPersist(false), 320);
+  }, true);
+
+  setTimeout(() => scrapeAndPersist(false), 1200);
+  setTimeout(() => scrapeAndPersist(false), 3500);
+  setInterval(() => scrapeAndPersist(false), 20000);
 })();

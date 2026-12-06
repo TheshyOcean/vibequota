@@ -34,8 +34,11 @@ function renderStorage() {
   });
 }
 
+let lastDiagnostics = [];
+
 async function scanExistingTabs() {
   setStatus('正在扫描已打开的 GPT / Grok / Gemini 页面...');
+  lastDiagnostics = [];
   const tabs = await chrome.tabs.query({
     url: [
       'https://chatgpt.com/*',
@@ -65,15 +68,17 @@ async function scanExistingTabs() {
           files: ['content_scraper.js'],
         });
         resp = await chrome.tabs.sendMessage(tab.id, { type: 'VIBEQUOTA_SCRAPE_NOW' });
-      } catch (_err2) {
-        /* ignore restricted tab */
+      } catch (err2) {
+        lastDiagnostics.push({ url: tab.url, error: String(err2) });
       }
     }
     if (resp && resp.ok) {
       captured += 1;
       details.push(`${resp.result.provider}:OK`);
+      lastDiagnostics.push(resp.result);
     } else if (resp && resp.result) {
       details.push(`${resp.result.provider}:未匹配%`);
+      lastDiagnostics.push(resp.result);
     }
   }
 
@@ -82,9 +87,31 @@ async function scanExistingTabs() {
     if (captured > 0) {
       setStatus(`成功提取 ${captured}/${tabs.length} 个标签 (${details.join(', ')})，已推送至看板！`);
     } else {
-      setStatus(`扫描了 ${tabs.length} 个标签但未识别到额度文本 (${details.join(', ')})，请展开页面上的用量面板后再点扫描。`);
+      setStatus(`扫描了 ${tabs.length} 个标签但未识别到额度 (${details.join(', ')})。可点“复制诊断文本”查看抓取到的原文。`);
     }
   }, 450);
+}
+
+async function copyDiagnostics() {
+  if (lastDiagnostics.length === 0) {
+    await scanExistingTabs();
+  }
+  chrome.storage.local.get([STORAGE_KEY], async (res) => {
+    const dump = JSON.stringify({ storage: res[STORAGE_KEY] || null, scan: lastDiagnostics }, null, 2);
+    try {
+      await navigator.clipboard.writeText(dump);
+      setStatus('已复制诊断信息到剪贴板，直接粘贴发给我即可精准适配！');
+    } catch (_e) {
+      setStatus('复制失败，请先点击“扫描已开标签”。');
+    }
+  });
+}
+
+function clearPluginCache() {
+  chrome.storage.local.remove([STORAGE_KEY], () => {
+    renderStorage();
+    setStatus('已清空插件缓存，请重新采集真实页面。');
+  });
 }
 
 async function openAllUsagePages() {
@@ -122,6 +149,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btn-open-all').addEventListener('click', openAllUsagePages);
   document.getElementById('btn-scan-open').addEventListener('click', scanExistingTabs);
   document.getElementById('btn-export').addEventListener('click', exportSyncJson);
+  document.getElementById('btn-copy-diag').addEventListener('click', copyDiagnostics);
+  document.getElementById('btn-clear-cache').addEventListener('click', clearPluginCache);
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
