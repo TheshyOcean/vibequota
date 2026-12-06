@@ -192,14 +192,47 @@ async function fetchGrokWeeklyUsageViaDashboard() {
   }
 }
 
+async function fetchLocalAntigravityBridge() {
+  const diag = { provider: 'antigravity', endpoint: 'http://127.0.0.1:8787/api/live-sync', ok: false };
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1400);
+  try {
+    const res = await fetch('http://127.0.0.1:8787/api/live-sync', {
+      method: 'GET',
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    diag.httpStatus = res.status;
+    if (!res.ok) {
+      diag.error = `Local bridge HTTP ${res.status}`;
+      return { data: null, diag };
+    }
+    const json = await res.json();
+    const agy = json?.payload?.providers?.antigravity;
+    if (agy && (typeof agy.shortRemain === 'number' || typeof agy.weeklyRemain === 'number')) {
+      diag.ok = true;
+      diag.parsed = agy;
+      return { data: agy, diag };
+    }
+    diag.error = '本地桥接在线但尚无反重力 Hook 记账记录（在反重力发一条对话即自动生成）';
+    return { data: null, diag };
+  } catch (_err) {
+    diag.error = '未启动本地桥接服务 (python3 desktop_sync_server.py --bridge-only)';
+    return { data: null, diag };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 let syncInFlight = null;
 
 async function runSilentBackgroundSync() {
   if (syncInFlight) return syncInFlight;
   syncInFlight = (async () => {
-    const [gptRes, grokRes] = await Promise.all([
+    const [gptRes, grokRes, agyRes] = await Promise.all([
       fetchChatGptWhamUsage(),
       fetchGrokWeeklyUsageViaDashboard(),
+      fetchLocalAntigravityBridge(),
     ]);
 
     const nowIso = new Date().toISOString();
@@ -213,8 +246,11 @@ async function runSilentBackgroundSync() {
       updatedAny = true;
     }
     if (grokRes.data) {
-      // Replace grok cleanly so old burst counts don't linger alongside real weekly pool
       nextProviders.grok = { ...grokRes.data };
+      updatedAny = true;
+    }
+    if (agyRes.data) {
+      nextProviders.antigravity = { ...agyRes.data };
       updatedAny = true;
     }
 
@@ -222,10 +258,11 @@ async function runSilentBackgroundSync() {
       checkedAt: nowIso,
       gpt: gptRes.diag,
       grok: grokRes.diag,
+      antigravity: agyRes.diag,
       gemini: {
         provider: 'gemini',
         ok: Boolean(nextProviders.gemini && (typeof nextProviders.gemini.shortRemain === 'number' || typeof nextProviders.gemini.weeklyRemain === 'number')),
-        note: 'Google 未开放剩余额度 JSON 接口，仅在访问 AI Studio/Gemini 限额页时被动同步或手动校准',
+        note: '在 gemini.google.com 发消息时自动按 5h 滑动窗口记账同步',
       },
     };
 

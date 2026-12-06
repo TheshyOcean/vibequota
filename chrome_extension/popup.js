@@ -24,7 +24,9 @@ function renderStorage() {
     const diag = res[DIAG_KEY];
     const providers = data?.providers || {};
     document.getElementById('val-gpt').textContent = formatProviderMetric(providers.gpt, '5h');
-    document.getElementById('val-grok').textContent = formatProviderMetric(providers.grok, '2h');
+    document.getElementById('val-grok').textContent = formatProviderMetric(providers.grok, '周');
+    const agyEl = document.getElementById('val-agy');
+    if (agyEl) agyEl.textContent = formatProviderMetric(providers.antigravity, 'Gem');
     document.getElementById('val-gemini').textContent = formatProviderMetric(providers.gemini, '5h');
 
     if (data?.updatedAt) {

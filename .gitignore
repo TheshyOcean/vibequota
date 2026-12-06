@@ -4,6 +4,7 @@ browser_profile/
 # Runtime state files
 crawler_status.json
 live_quota_state.json
+agy_hook_log.json
 
 # Chrome extension private signing key & local packed artifact (never commit!)
 *.pem

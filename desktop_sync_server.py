@@ -464,8 +464,19 @@ class SyncManager:
             self._lock.release()
 
     def get_state(self) -> Dict[str, Any]:
-        # Refresh crawler data from disk if updated externally
+        # Always reload live_quota_state.json from disk so external writers (e.g. agy_hook_tracker.py) appear instantly
         state_copy = json.loads(json.dumps(self.state))
+        if self.live_state_path.exists():
+            try:
+                disk_state = json.loads(self.live_state_path.read_text(encoding="utf-8"))
+                if isinstance(disk_state, dict) and disk_state.get("type") == "VIBEQUOTA_LIVE_SYNC":
+                    disk_providers = disk_state.get("payload", {}).get("providers", {})
+                    if isinstance(disk_providers, dict):
+                        state_copy.setdefault("payload", {}).setdefault("providers", {}).update(disk_providers)
+                    if disk_state.get("payload", {}).get("synced_at"):
+                        state_copy["payload"]["synced_at"] = disk_state["payload"]["synced_at"]
+            except Exception:
+                pass
         if self.crawler_status_path.exists():
             try:
                 state_copy["payload"]["crawler"] = json.loads(
@@ -670,6 +681,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         help="巡检官方说明页时包含 Anthropic Claude 官方文档",
     )
     parser.add_argument(
+        "--bridge-only",
+        action="store_true",
+        help="纯轻量桥接模式（零 Playwright 依赖，仅在 127.0.0.1:8787 暴露 Antigravity Hook 与本地状态供插件拉取）",
+    )
+    parser.add_argument(
         "--no-initial-sync",
         action="store_true",
         help="启动服务器时不立即执行首次后台采集（仅等待定时周期或手动触发）",
@@ -697,13 +713,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         include_claude=args.include_claude,
         interval=args.interval,
     )
-    manager.start_background_loop(initial_sync=not args.no_initial_sync)
+    if not args.bridge_only:
+        manager.start_background_loop(initial_sync=not args.no_initial_sync)
 
     server = ThreadingHTTPServer((args.host, args.port), make_handler(manager))
     url = f"http://{args.host}:{args.port}/"
     print("=" * 68)
-    print(f"VibeQuota 本地看板与后台同步服务已启动: {url}")
-    print(f"后台巡检间隔: {manager.interval}s | 登录态目录: {'已初始化' if PROFILE_DIR.exists() else '未初始化 (可运行 --login)'}")
+    mode_label = "轻量 Hook 桥接模式 (--bridge-only)" if args.bridge_only else f"后台巡检间隔: {manager.interval}s"
+    print(f"VibeQuota 本地看板与同步服务已启动: {url}")
+    print(f"{mode_label} | 状态文件: {LIVE_STATE_PATH.name}")
     print("按 Ctrl+C 停止服务。")
     print("=" * 68)
 
