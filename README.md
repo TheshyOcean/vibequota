@@ -1,6 +1,6 @@
 # VibeQuota
 
-> 多 Agent 实时额度图谱与官方重置监控系统 — 覆盖 **OpenAI (GPT / Codex)**、**Anthropic (Claude / Code)** 与 **Google (Gemini Apps / AI Studio API)**。
+> 多 Agent 实时额度图谱与官方重置监控系统 — 覆盖 **OpenAI (GPT / Codex)**、**xAI (Grok)** 与 **Google (Gemini Apps / AI Studio API)**。
 
 🌐 **在线看板**：[https://theshyocean.github.io/vibequota/](https://theshyocean.github.io/vibequota/)
 

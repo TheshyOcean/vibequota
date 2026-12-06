@@ -71,7 +71,7 @@
       --warn-bd: rgba(133, 82, 14, 0.32);
 
       --bar-gpt: #263830;
-      --bar-claude: #5A4636;
+      --bar-grok: #5A4636;
       --bar-gemini: #2B3B52;
       --bar-active: var(--vermilion);
 
@@ -103,7 +103,7 @@
       --warn-bd: rgba(240, 201, 117, 0.30);
 
       --bar-gpt: #B8D4B2;
-      --bar-claude: #E5C898;
+      --bar-grok: #E5C898;
       --bar-gemini: #B2C6E0;
       --bar-active: var(--vermilion);
 
@@ -1085,7 +1085,7 @@
           <div>
             <div class="plate-meta">
               <span class="plate-tag">PLATE 01 / OVERVIEW</span>
-              <span class="kicker">GPT · CLAUDE · GEMINI QUOTA LEDGER</span>
+              <span class="kicker">GPT · GROK · GEMINI QUOTA LEDGER</span>
             </div>
             <h1 class="hero-title">多 Agent 实时额度图谱</h1>
           </div>
@@ -1402,16 +1402,16 @@
                   </td>
                 </tr>
                 <tr>
-                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">Anthropic (Claude / Code)</td>
-                  <td>Pro / Max：5 小时会话 + 每周（Web/Desktop/Code 共享）；Ultra：每周（已验证无 5h 限）；Max/Ultra 另有独立 Fable 周额度</td>
+                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">xAI (Grok)</td>
+                  <td>Free / X Premium：2 小时滑动窗口；SuperGrok / SuperGrok Heavy：高配 2 小时滑动窗口 + 独立重度推理额度</td>
                   <td>
-                    <strong>官方免费重置 (Limit resets)</strong>：含 Five-hour / Weekly / Fable reset，在 Web / Desktop / Mobile 的 <span class="mono">Settings &gt; Usage</span> 点击 <strong style="color: var(--vermilion);">Reset for free</strong>。
+                    按 <strong>2 小时滑动窗口</strong>动态刷新（DeepSearch / Think / Heavy 分别计数），与 <span class="mono">grok.com</span> 及 <span class="mono">x.com/i/grok</span> 账号互通。
                   </td>
                   <td style="white-space: nowrap;">
-                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">Claude Code: /status</div>
+                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">grok.com / x.com/i/grok</div>
                     <div class="stack-2" style="gap: 4px;">
-                      <a href="https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-max-or-ultra-plan" target="_blank" rel="noopener">套餐限额说明 ↗</a>
-                      <a href="https://support.claude.com/en/articles/17007452-what-is-a-limit-reset" target="_blank" rel="noopener">Limit Reset 说明 ↗</a>
+                      <a href="https://docs.x.ai/docs/models" target="_blank" rel="noopener">xAI 模型与限额 ↗</a>
+                      <a href="https://help.x.com/en/using-x/about-grok" target="_blank" rel="noopener">X / Grok 说明 ↗</a>
                     </div>
                   </td>
                 </tr>
@@ -1495,7 +1495,7 @@
               </button>
               <button id="btn-simulate-postmessage" class="btn">
                 <i data-lucide="radio" style="width:13px;height:13px;"></i>
-                <span>测试 VIBEQUOTA_LIVE_SYNC 推送</span>
+                <span>向插件重新拉取真实数据</span>
               </button>
             </div>
           </div>
@@ -1632,7 +1632,7 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY = 'vibequota_atlas_real_v1';
+      const STORAGE_KEY = 'vibequota_atlas_grok_v1';
 
       const PLAN_CATALOG = {
         gpt: {
@@ -1682,38 +1682,39 @@
             },
           },
         },
-        claude: {
-          name: 'Claude / Code',
-          vendor: 'Anthropic',
+        grok: {
+          name: 'Grok / xAI',
+          vendor: 'xAI',
           plateNo: 'B · 02',
-          cliCmd: '/status',
-          cliLabel: 'Claude Code: /status',
-          barVar: 'var(--bar-claude)',
-          resetBtnLabel: '使用免费重置',
+          shortWindowLabel: '2 小时滑动窗口',
+          cliCmd: 'https://grok.com/',
+          cliLabel: 'grok.com',
+          barVar: 'var(--bar-grok)',
+          resetBtnLabel: '手动刷新窗口',
           plans: {
-            pro: {
-              label: 'Pro',
+            supergrok: {
+              label: 'SuperGrok',
               hasShort: true,
-              periodLabel: '每周总额度',
-              desc: '5 小时会话 + 每周共享（Web / Desktop / Code 互通）。',
+              periodLabel: '每日 / 推理额度',
+              desc: '2 小时滑动窗口刷新，含高配常规对话、Think 与 DeepSearch 额度。',
             },
-            max5x: {
-              label: 'Max 5x',
+            supergrok_heavy: {
+              label: 'SuperGrok Heavy',
               hasShort: true,
-              periodLabel: '每周 + Fable 周额度',
-              desc: '5 小时会话 + 5x 每周额度 + 独立 Fable 周额度，支持 Reset for free。',
+              periodLabel: 'Heavy 专属周期额度',
+              desc: '旗舰高吞吐 2 小时窗口 + 独立 Heavy 多智能体推理池。',
             },
-            max20x: {
-              label: 'Max 20x',
+            x_premium: {
+              label: 'X Premium / Premium+',
               hasShort: true,
-              periodLabel: '每周 + Fable 周额度',
-              desc: '5 小时会话 + 20x 高配周额度 + 独立 Fable 周额度。',
+              periodLabel: '每日额度',
+              desc: '2 小时滑动窗口刷新，与 grok.com 及 x.com/i/grok 账号互通。',
             },
-            ultra: {
-              label: 'Ultra',
-              hasShort: false,
-              periodLabel: '每周 + Fable 周额度',
-              desc: '已验证无 5 小时限制，按每周总额度与独立 Fable 周额度计费。',
+            free: {
+              label: 'Free (免费版)',
+              hasShort: true,
+              periodLabel: '每日上限',
+              desc: '每 2 小时刷新基础对话与图片生成次数。',
             },
           },
         },
@@ -1818,11 +1819,11 @@
           checked_at: null,
         },
         {
-          id: 'claude-code-plans',
-          provider: 'Claude / Code',
-          name: 'Claude Code Pro / Max / Ultra 额度说明',
-          url: 'https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-max-or-ultra-plan',
-          enabled: false,
+          id: 'xai-grok-limits',
+          provider: 'Grok / xAI',
+          name: 'xAI Grok 模型与速率限制说明',
+          url: 'https://docs.x.ai/docs/models',
+          enabled: true,
           http_status: null,
           hash: '',
           previous_hash: '',
@@ -1832,10 +1833,10 @@
           checked_at: null,
         },
         {
-          id: 'claude-limit-reset',
-          provider: 'Claude / Code',
-          name: 'Claude 官方免费重置说明 (Limit Reset)',
-          url: 'https://support.claude.com/en/articles/17007452-what-is-a-limit-reset',
+          id: 'x-help-grok',
+          provider: 'Grok / xAI',
+          name: 'X / Grok 使用限额与套餐说明',
+          url: 'https://help.x.com/en/using-x/about-grok',
           enabled: false,
           http_status: null,
           hash: '',
@@ -1937,13 +1938,12 @@ if __name__ == "__main__":
               bankedResetAvailable: true,
               lastUpdatedAt: null,
             },
-            claude: {
-              plan: 'max5x',
+            grok: {
+              plan: 'supergrok',
               shortRemain: null,
               weeklyRemain: null,
               shortResetAt: null,
               weeklyResetAt: null,
-              freeResetAvailable: true,
               lastUpdatedAt: null,
             },
             gemini: {
@@ -1979,7 +1979,7 @@ if __name__ == "__main__":
             syncMeta: { ...def.syncMeta, ...(parsed.syncMeta || {}) },
             providers: {
               gpt: { ...def.providers.gpt, ...(parsed.providers?.gpt || {}) },
-              claude: { ...def.providers.claude, ...(parsed.providers?.claude || {}) },
+              grok: { ...def.providers.grok, ...(parsed.providers?.grok || {}) },
               gemini: { ...def.providers.gemini, ...(parsed.providers?.gemini || {}) },
             },
             crawler: {
@@ -2019,7 +2019,7 @@ if __name__ == "__main__":
         ripples: [],
         tweens: {
           gpt: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
-          claude: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
+          grok: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
           gemini: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
         },
         particles: [],
@@ -2061,7 +2061,7 @@ if __name__ == "__main__":
         let ox = 4;
         let oy = 2.5;
         if (providerKeyOrCoord === 'gpt') { ox = 1; oy = 2.5; }
-        else if (providerKeyOrCoord === 'claude') { ox = 4; oy = 2.5; }
+        else if (providerKeyOrCoord === 'grok') { ox = 4; oy = 2.5; }
         else if (providerKeyOrCoord === 'gemini') { ox = 7; oy = 2.5; }
         else if (providerKeyOrCoord && typeof providerKeyOrCoord === 'object') {
           ox = providerKeyOrCoord.ox;
@@ -2074,7 +2074,7 @@ if __name__ == "__main__":
 
       function syncMotionTargets(triggerKey) {
         const nowMs = performance.now();
-        for (const k of ['gpt', 'claude', 'gemini']) {
+        for (const k of ['gpt', 'grok', 'gemini']) {
           const eff = getEffectiveRemain(k);
           const tw = motionState.tweens[k];
           tw.hasData = eff !== null;
@@ -2090,7 +2090,7 @@ if __name__ == "__main__":
 
       function updateMotionTweens(nowMs) {
         const dur = Math.max(150, Number(state.motionParams?.easeDur) || 650);
-        for (const k of ['gpt', 'claude', 'gemini']) {
+        for (const k of ['gpt', 'grok', 'gemini']) {
           const tw = motionState.tweens[k];
           if (!state.motionEnabled || tw.startMs === 0) {
             tw.val = tw.to;
@@ -2155,7 +2155,7 @@ if __name__ == "__main__":
         const phase = state.motionEnabled ? (motionState.clock % cycleSec) / cycleSec : 0.62;
         const tracks = [
           { key: 'gpt', label: 'GPT · S-CURVE', ease: easeCubicInOut, seg: 0 },
-          { key: 'claude', label: 'CLAUDE · OUT', ease: easeCubicOut, seg: 1 },
+          { key: 'grok', label: 'GROK · OUT', ease: easeCubicOut, seg: 1 },
           { key: 'gemini', label: 'GEMINI · IN', ease: easeCubicIn, seg: 2 },
         ];
 
@@ -2249,7 +2249,7 @@ if __name__ == "__main__":
         // Clean expired ripples (> 4.2s old)
         motionState.ripples = motionState.ripples.filter((r) => nowMs - r.startMs < 4200);
 
-        const keysByBand = ['gpt', 'claude', 'gemini'];
+        const keysByBand = ['gpt', 'grok', 'gemini'];
         const anyRealData = keysByBand.some((k) => motionState.tweens[k].hasData);
 
         // Ambient gentle center pulse ONLY when real data exists
@@ -2312,7 +2312,7 @@ if __name__ == "__main__":
         ctx.font = '500 9.5px "JetBrains Mono", monospace';
         const labels = [
           { txt: `GPT ${motionState.tweens.gpt.hasData ? Math.round(motionState.tweens.gpt.val) + '%' : '—'}`, x: 12, key: 'gpt' },
-          { txt: `CLAUDE ${motionState.tweens.claude.hasData ? Math.round(motionState.tweens.claude.val) + '%' : '—'}`, x: w * 0.5 - 32, key: 'claude' },
+          { txt: `GROK ${motionState.tweens.grok.hasData ? Math.round(motionState.tweens.grok.val) + '%' : '—'}`, x: w * 0.5 - 28, key: 'grok' },
           { txt: `GEMINI ${motionState.tweens.gemini.hasData ? Math.round(motionState.tweens.gemini.val) + '%' : '—'}`, x: w - 76, key: 'gemini' },
         ];
         labels.forEach((lb) => {
@@ -2350,7 +2350,7 @@ if __name__ == "__main__":
 
         if (motionState.particles.length === 0) initFieldParticles(w, h);
 
-        const activeTw = ['gpt', 'claude', 'gemini'].filter((k) => motionState.tweens[k].hasData);
+        const activeTw = ['gpt', 'grok', 'gemini'].filter((k) => motionState.tweens[k].hasData);
         const hasAnyReal = activeTw.length > 0;
         const avgRemain = hasAnyReal
           ? activeTw.reduce((acc, k) => acc + motionState.tweens[k].val, 0) / activeTw.length
@@ -2566,7 +2566,7 @@ if __name__ == "__main__":
       const tubeState = {
         tubes: Array.from({ length: 6 }, (_, idx) => ({
           idx,
-          provider: ['gpt', 'gpt', 'claude', 'claude', 'gemini', 'gemini'][idx],
+          provider: ['gpt', 'gpt', 'grok', 'grok', 'gemini', 'gemini'][idx],
           kind: idx % 2 === 0 ? 'short' : 'weekly',
           hasData: false,
           current: 0,
@@ -2585,7 +2585,7 @@ if __name__ == "__main__":
       };
 
       function getChartTargetValues() {
-        const keys = ['gpt', 'claude', 'gemini'];
+        const keys = ['gpt', 'grok', 'gemini'];
         const isRemain = state.chartMode === 'remain';
         const vals = [];
         for (const k of keys) {
@@ -2722,13 +2722,13 @@ if __name__ == "__main__":
         const groupW = plotW / 3;
         const tubeW = Math.max(22, Math.min(46, groupW * 0.25));
         const pairGap = Math.max(8, Math.min(18, tubeW * 0.36));
-        const providerLabels = ['GPT / Codex', 'Claude / Code', 'Gemini / API'];
+        const providerLabels = ['GPT / Codex', 'Grok / xAI', 'Gemini / API'];
 
         const stepDt = Math.min(dtSec, 0.05);
 
         for (let g = 0; g < 3; g++) {
           const groupCx = padLeft + groupW * (g + 0.5);
-          const isBestGroup = ['gpt', 'claude', 'gemini'][g] === bestKey;
+          const isBestGroup = ['gpt', 'grok', 'gemini'][g] === bestKey;
 
           // Provider axis label
           ctx.fillStyle = isBestGroup ? pal.vermilion : pal.ink;
@@ -3282,7 +3282,7 @@ if __name__ == "__main__":
       }
 
       function getRecommendedKey() {
-        const keys = ['gpt', 'claude', 'gemini'];
+        const keys = ['gpt', 'grok', 'gemini'];
         const withData = keys
           .map((k) => ({ key: k, effective: getEffectiveRemain(k), weekly: state.providers[k].weeklyRemain ?? -1 }))
           .filter((item) => item.effective !== null)
@@ -3335,7 +3335,7 @@ if __name__ == "__main__":
 
       function renderSyncIndicators() {
         const { serverConnected, extensionConnected, lastSyncedAt } = state.syncMeta;
-        const syncedProviders = ['gpt', 'claude', 'gemini'].filter((k) => hasProviderData(k)).length;
+        const syncedProviders = ['gpt', 'grok', 'gemini'].filter((k) => hasProviderData(k)).length;
         let statusText = '等待真实数据';
         let dotColor = 'var(--ink-3)';
         if (syncedProviders > 0 && serverConnected) {
@@ -3384,7 +3384,7 @@ if __name__ == "__main__":
       // ===================== KPI & PROVIDER CARDS =====================
       function renderKPIs() {
         const now = Date.now();
-        const keys = ['gpt', 'claude', 'gemini'];
+        const keys = ['gpt', 'grok', 'gemini'];
 
         const shortVals = keys
           .filter((k) => Boolean(PLAN_CATALOG[k].plans[state.providers[k].plan]?.hasShort) && typeof state.providers[k].shortRemain === 'number')
@@ -3482,7 +3482,7 @@ if __name__ == "__main__":
         if (!grid) return;
         const now = Date.now();
         const bestKey = getRecommendedKey();
-        const keys = ['gpt', 'claude', 'gemini'];
+        const keys = ['gpt', 'grok', 'gemini'];
 
         grid.innerHTML = keys
           .map((key) => {
@@ -3508,7 +3508,7 @@ if __name__ == "__main__":
               ? `
                 <div class="stack-2" style="gap: 6px;">
                   <div class="row-between" style="font-size: 12px;">
-                    <span style="color: var(--ink-2);">5 小时滑动窗口</span>
+                    <span style="color: var(--ink-2);">${escapeHtml(cfg.shortWindowLabel || '5 小时滑动窗口')}</span>
                     <div class="row-wrap" style="gap: 8px;">
                       <span data-countdown-short="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${shortResetLabel}</span>
                       <span class="mono" style="font-weight: 600; color: ${!hasS ? 'var(--ink-3)' : (isBest ? 'var(--vermilion)' : 'var(--ink)')};">${hasS ? p.shortRemain + '%' : '未采集'}</span>
@@ -3532,8 +3532,8 @@ if __name__ == "__main__":
               ? p.bankedResetAvailable
                 ? '预存重置就绪 · 余量 <80% 可兑换'
                 : '本次周期预存重置已使用'
-              : key === 'claude'
-              ? '支持 Settings > Usage 免费重置'
+              : key === 'grok'
+              ? '按 2 小时滑动窗口刷新 · grok.com / x.com 互通'
               : 'AI Studio RPD 于 00:00 PT 清零';
 
             return `
@@ -3585,7 +3585,7 @@ if __name__ == "__main__":
                     </button>
                     <button data-action="copy-cli" data-provider="${key}" title="复制官方查询指令: ${escapeHtml(cfg.cliCmd)}" class="btn btn-sm mono">
                       <i data-lucide="terminal" style="width:12px;height:12px;"></i>
-                      <span>${key === 'gemini' ? 'Usage' : escapeHtml(cfg.cliCmd)}</span>
+                      <span>${key === 'gpt' ? escapeHtml(cfg.cliCmd) : (key === 'grok' ? 'grok.com' : 'Usage')}</span>
                     </button>
                   </div>
                 </div>
@@ -3681,24 +3681,17 @@ if __name__ == "__main__":
             return;
           }
 
-          if (key === 'claude') {
+          if (key === 'grok') {
             if (planMeta.hasShort) {
               p.shortRemain = 100;
-              p.shortResetAt = now + 5 * 3600 * 1000;
+              p.shortResetAt = now + 2 * 3600 * 1000;
             }
-            p.weeklyRemain = 100;
-            p.weeklyResetAt = now + 7 * 24 * 3600 * 1000;
+            if (typeof p.weeklyRemain === 'number') p.weeklyRemain = 100;
             p.lastUpdatedAt = now;
-            pushAlert({
-              provider: 'Claude / Code',
-              name: '已使用官方免费重置 (Reset for free)',
-              message: 'Claude 会话与周额度已记录为 100%，请在官方 Settings > Usage 确认执行。',
-              matched_keywords: ['Reset for free'],
-            });
             saveState();
             renderAll();
-            syncMotionTargets('claude');
-            showToast('Claude / Code 已执行免费重置记录，额度恢复至 100%');
+            syncMotionTargets('grok');
+            showToast('Grok / xAI 2 小时滑动窗口已手动刷新至 100%');
             return;
           }
 
@@ -3925,7 +3918,7 @@ if __name__ == "__main__":
         let updatedCount = 0;
 
         if (payload.providers && typeof payload.providers === 'object') {
-          for (const key of ['gpt', 'claude', 'gemini']) {
+          for (const key of ['gpt', 'grok', 'gemini']) {
             const incoming = payload.providers[key];
             if (!incoming || typeof incoming !== 'object') continue;
             const target = state.providers[key];
@@ -3962,7 +3955,7 @@ if __name__ == "__main__":
 
         saveState();
         renderAll();
-        syncMotionTargets('claude');
+        syncMotionTargets('grok');
         return updatedCount > 0 || Boolean(payload.crawler);
       }
 
@@ -4225,7 +4218,7 @@ if __name__ == "__main__":
         if (ptTz) ptTz.textContent = pt.tz;
 
         let autoRefreshed = false;
-        for (const key of ['gpt', 'claude', 'gemini']) {
+        for (const key of ['gpt', 'grok', 'gemini']) {
           const p = state.providers[key];
           if (typeof p.shortResetAt === 'number' && p.shortResetAt <= now) {
             p.shortResetAt = now + 5 * 3600 * 1000;
@@ -4250,7 +4243,7 @@ if __name__ == "__main__":
         }
 
         let nearest = null;
-        for (const key of ['gpt', 'claude', 'gemini']) {
+        for (const key of ['gpt', 'grok', 'gemini']) {
           const p = state.providers[key];
           const meta = PLAN_CATALOG[key].plans[p.plan];
           if (meta?.hasShort && typeof p.shortResetAt === 'number') {
@@ -4317,7 +4310,7 @@ if __name__ == "__main__":
           state.motionParams.pinDt = parseInt(e.target.value, 10) || 45;
           document.getElementById('param-pin-dt-val').textContent = `${state.motionParams.pinDt}ms`;
           saveState();
-          triggerPinRipple('claude');
+          triggerPinRipple('grok');
         });
         document.getElementById('param-field-spd')?.addEventListener('input', (e) => {
           state.motionParams.fieldSpeed = parseFloat(e.target.value) || 1.1;
@@ -4325,7 +4318,7 @@ if __name__ == "__main__":
           saveState();
         });
         document.getElementById('btn-trigger-ripple')?.addEventListener('click', () => {
-          triggerPinRipple(getRecommendedKey() || 'claude');
+          triggerPinRipple(getRecommendedKey() || 'grok');
         });
         document.getElementById('canvas-pin-field')?.addEventListener('click', (e) => {
           const rect = e.currentTarget.getBoundingClientRect();
@@ -4456,21 +4449,8 @@ if __name__ == "__main__":
 
         document.getElementById('btn-pull-server-sync')?.addEventListener('click', pullServerSyncNow);
         document.getElementById('btn-simulate-postmessage')?.addEventListener('click', () => {
-          window.postMessage(
-            {
-              type: 'VIBEQUOTA_LIVE_SYNC',
-              payload: {
-                source: 'live_sync_test',
-                synced_at: new Date().toISOString(),
-                providers: {
-                  gpt: { shortRemain: 74, weeklyRemain: 68, shortResetMins: 185, weeklyResetHours: 112 },
-                  claude: { shortRemain: 88, weeklyRemain: 79, shortResetMins: 240, weeklyResetHours: 96 },
-                  gemini: { shortRemain: 95, weeklyRemain: 90, shortResetMins: 280, weeklyResetHours: 132 },
-                },
-              },
-            },
-            '*'
-          );
+          window.postMessage({ type: 'VIBEQUOTA_PING_EXTENSION' }, '*');
+          showToast('已向 Chrome 插件发送真实数据同步请求（请确保已在插件中扫描 Usage 页面）');
         });
 
         document.getElementById('input-import-file')?.addEventListener('change', (e) => {

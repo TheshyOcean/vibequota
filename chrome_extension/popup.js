@@ -2,15 +2,15 @@ const STORAGE_KEY = 'vibequota_sync_data';
 
 const TARGET_URLS = [
   'https://chatgpt.com/codex/settings/usage',
-  'https://claude.ai/settings/usage',
+  'https://grok.com/',
   'https://gemini.google.com/app',
 ];
 
-function formatProviderMetric(item) {
+function formatProviderMetric(item, shortLabel = '5h') {
   if (!item) return '未采集';
   const parts = [];
-  if (typeof item.shortRemain === 'number') parts.push(`5h ${item.shortRemain}%`);
-  if (typeof item.weeklyRemain === 'number') parts.push(`周 ${item.weeklyRemain}%`);
+  if (typeof item.shortRemain === 'number') parts.push(`${shortLabel} ${item.shortRemain}%`);
+  if (typeof item.weeklyRemain === 'number') parts.push(`周期 ${item.weeklyRemain}%`);
   return parts.length > 0 ? parts.join(' · ') : '已访问(未见%)';
 }
 
@@ -23,30 +23,31 @@ function renderStorage() {
   chrome.storage.local.get([STORAGE_KEY], (res) => {
     const data = res[STORAGE_KEY];
     const providers = data?.providers || {};
-    document.getElementById('val-gpt').textContent = formatProviderMetric(providers.gpt);
-    document.getElementById('val-claude').textContent = formatProviderMetric(providers.claude);
-    document.getElementById('val-gemini').textContent = formatProviderMetric(providers.gemini);
+    document.getElementById('val-gpt').textContent = formatProviderMetric(providers.gpt, '5h');
+    document.getElementById('val-grok').textContent = formatProviderMetric(providers.grok, '2h');
+    document.getElementById('val-gemini').textContent = formatProviderMetric(providers.gemini, '5h');
 
     if (data?.updatedAt) {
       const dt = new Date(data.updatedAt);
-      setStatus(`上次真实采集: ${dt.toLocaleTimeString()} · 刷新看板即可自动覆盖示例数据`);
+      setStatus(`上次真实采集: ${dt.toLocaleTimeString()} · 看板已自动同步`);
     }
   });
 }
 
 async function scanExistingTabs() {
-  setStatus('正在扫描已打开的三家 Usage 页面...');
+  setStatus('正在扫描已打开的 GPT / Grok / Gemini 页面...');
   const tabs = await chrome.tabs.query({
     url: [
       'https://chatgpt.com/*',
-      'https://claude.ai/*',
+      'https://grok.com/*',
+      'https://x.com/*',
       'https://gemini.google.com/*',
       'https://aistudio.google.com/*',
     ],
   });
 
   if (tabs.length === 0) {
-    setStatus('未检测到已打开的三家页面，请先点击上方按钮一键打开并切到对应标签加载。');
+    setStatus('未检测到已打开的页面，请点击上方按钮一键打开或先在网页中展开用量浮层。');
     return;
   }
 
@@ -79,19 +80,19 @@ async function scanExistingTabs() {
   setTimeout(() => {
     renderStorage();
     if (captured > 0) {
-      setStatus(`成功提取 ${captured}/${tabs.length} 个标签 (${details.join(', ')})，已自动同步！`);
+      setStatus(`成功提取 ${captured}/${tabs.length} 个标签 (${details.join(', ')})，已推送至看板！`);
     } else {
-      setStatus(`扫描了 ${tabs.length} 个标签但未识别到百分比 (${details.join(', ')})，请确认页面已停留在 Usage 用量页且已登录。`);
+      setStatus(`扫描了 ${tabs.length} 个标签但未识别到额度文本 (${details.join(', ')})，请展开页面上的用量面板后再点扫描。`);
     }
   }, 450);
 }
 
 async function openAllUsagePages() {
-  setStatus('正在打开 Codex / Claude / Gemini 页面...');
+  setStatus('正在打开 Codex / Grok / Gemini 页面...');
   for (let i = 0; i < TARGET_URLS.length; i++) {
     await chrome.tabs.create({ url: TARGET_URLS[i], active: i === 0 });
   }
-  setStatus('已打开 3 个标签页：请依次点开加载 Usage 页，页面渲染后将自动采集并推送到看板。');
+  setStatus('已打开 3 个标签页：打开对应 Usage 面板后将自动采集并同步至看板。');
 }
 
 function exportSyncJson() {

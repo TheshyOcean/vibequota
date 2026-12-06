@@ -4,7 +4,7 @@
   function detectProvider() {
     const host = window.location.hostname.toLowerCase();
     if (host.includes('chatgpt.com')) return 'gpt';
-    if (host.includes('claude.ai')) return 'claude';
+    if (host.includes('grok.com') || (host.includes('x.com') && window.location.pathname.toLowerCase().includes('grok'))) return 'grok';
     if (host.includes('gemini.google.com') || host.includes('aistudio.google.com')) return 'gemini';
     return null;
   }
@@ -14,7 +14,6 @@
   }
 
   function parseClockTimeMinutes(text) {
-    // Handles strings like "Resets at 4:00 PM", "Resets 16:30", "将于 14:30 重置"
     if (!text) return null;
     const m = text.match(/(?:at|于|reset[s]?\s+(?:at\s+)?|刷新[：:\s]*)(\d{1,2}):(\d{2})\s*(am|pm)?/i);
     if (!m) return null;
@@ -27,9 +26,7 @@
     const now = new Date();
     const target = new Date(now);
     target.setHours(h, min, 0, 0);
-    if (target.getTime() <= now.getTime()) {
-      target.setDate(target.getDate() + 1);
-    }
+    if (target.getTime() <= now.getTime()) target.setDate(target.getDate() + 1);
     const diffMins = Math.round((target.getTime() - now.getTime()) / 60000);
     return diffMins > 0 && diffMins <= 24 * 60 ? diffMins : null;
   }
@@ -52,7 +49,7 @@
       if (hours > 0 || mins > 0) return hours * 60 + mins;
     }
 
-    const mOnly = s.match(/(\d+)\s*(?:m|min|mins|minute|minutes|分钟|分)\b/);
+    const mOnly = s.match(/(\d+)\s*(?:m|min|mins|minute|minutes|分钟|分)(?![a-z])/);
     if (mOnly) {
       const mins = parseInt(mOnly[1], 10);
       if (mins > 0) return mins;
@@ -61,8 +58,27 @@
     return parseClockTimeMinutes(text);
   }
 
+  function detectPlanFromText(provider, rawText) {
+    if (!rawText) return null;
+    if (provider === 'gpt') {
+      if (/Pro\s*500/i.test(rawText)) return 'pro500';
+      if (/Pro\s*200/i.test(rawText)) return 'pro200';
+      if (/Pro\s*100/i.test(rawText)) return 'pro100';
+      if (/Business\s*Standard/i.test(rawText)) return 'business';
+      if (/(?:你的\s*Plus|Plus\s*(?:套餐|plan))/i.test(rawText)) return 'plus';
+    } else if (provider === 'grok') {
+      if (/SuperGrok\s*Heavy/i.test(rawText)) return 'supergrok_heavy';
+      if (/SuperGrok/i.test(rawText)) return 'supergrok';
+      if (/Premium\+|X\s*Premium/i.test(rawText)) return 'x_premium';
+    } else if (provider === 'gemini') {
+      if (/AI\s*Ultra/i.test(rawText)) return 'ai_ultra';
+      if (/AI\s*Pro/i.test(rawText)) return 'ai_pro';
+      if (/AI\s*Plus/i.test(rawText)) return 'ai_plus';
+    }
+    return null;
+  }
+
   function parseAriaProgressBars() {
-    // Fallback for pages where usage is shown in role="progressbar" elements
     const bars = Array.from(document.querySelectorAll('[role="progressbar"][aria-valuenow]'));
     const found = [];
     for (const el of bars) {
@@ -76,7 +92,7 @@
     return found;
   }
 
-  function parseQuotaText(rawText) {
+  function parseQuotaText(rawText, provider) {
     const lines = rawText
       .split(/\r?\n/)
       .map((l) => l.replace(/\s+/g, ' ').trim())
@@ -88,17 +104,18 @@
     let shortResetMins = null;
     let weeklyResetHours = null;
 
-    const shortKw = /(?:(?<!\d)(?<!d\s)(?<!天\s)5\s*(?:h|hr|hrs|hour|hours|小时)\b|five[- ]hour|current\s*session|session\s*limit|当前会话|5小时|短窗口)/i;
-    const weeklyKw = /(week|weekly|all\s*models|每周|周额度|周上限|7\s*day|month|monthly|每月)/i;
-    const usedKw = /(used|spent|consumed|已用|已使用|已消耗|使用率)/i;
-    const remainKw = /(remain|remaining|left|available|剩余|可用|余量)/i;
+    // Do NOT put \b after CJK characters (\b only works on ASCII \w).
+    const shortKw = /(?:(?<!\d)(?<!d\s)(?<!天\s)[25]\s*(?:(?:h|hr|hrs|hour|hours)\b|小时)|five[- ]hour|two[- ]hour|current\s*session|session\s*limit|当前会话|短窗口|用量上限)/i;
+    const weeklyKw = /(?:week|weekly|daily|day|24\s*(?:h|hour|小时)|all\s*models|每周|每日|周限额|周额度|周上限|日限额|7\s*day|month|monthly|每月)/i;
+    const usedKw = /(?:used|spent|consumed|已用|已使用|已消耗|使用率)/i;
+    const remainKw = /(?:remain|remaining|left|available|剩余|可用|余量)/i;
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      // Look back up to 3 lines for section headings (handles Heading -> Reset time -> XX% used)
-      const back3 = lines.slice(Math.max(0, i - 3), i + 1).join(' ');
       const back1 = lines.slice(Math.max(0, i - 1), i + 1).join(' ');
+      const back3 = lines.slice(Math.max(0, i - 3), i + 1).join(' ');
 
+      // 1) Percentage patterns (e.g. "5 小时用量上限 剩余 86%", "每周限额 剩余 72%", "18% used")
       const pctMatches = [...line.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g)];
       for (const m of pctMatches) {
         const val = parseFloat(m[1]);
@@ -113,28 +130,36 @@
 
         const remain = isUsed && !isRemain ? clampPct(100 - val) : clampPct(val);
 
-        // Prefer nearest heading signal (back1 first, then back3)
-        if (weeklyKw.test(back1) && !shortKw.test(line)) {
-          weeklyCandidates.push(remain);
-        } else if (shortKw.test(back1)) {
-          shortCandidates.push(remain);
-        } else if (weeklyKw.test(back3) && !shortKw.test(back1)) {
-          weeklyCandidates.push(remain);
-        } else if (shortKw.test(back3)) {
-          shortCandidates.push(remain);
-        } else {
-          genericCandidates.push(remain);
+        if (shortKw.test(line)) shortCandidates.push(remain);
+        else if (weeklyKw.test(line)) weeklyCandidates.push(remain);
+        else if (shortKw.test(back1)) shortCandidates.push(remain);
+        else if (weeklyKw.test(back1)) weeklyCandidates.push(remain);
+        else if (weeklyKw.test(back3) && !shortKw.test(back1)) weeklyCandidates.push(remain);
+        else if (shortKw.test(back3)) shortCandidates.push(remain);
+        else genericCandidates.push(remain);
+      }
+
+      // 2) Fraction / ratio patterns common in Grok & Gemini (e.g. "12 / 20 remaining", "18/50 queries left")
+      const fracMatch = line.match(/(\d{1,4})\s*\/\s*(\d{1,4})/);
+      if (fracMatch && /(?:query|queries|message|messages|prompt|prompts|request|requests|limit|left|remain|used|次|条|剩余|已用|额度|上限)/i.test(back1)) {
+        const num = parseInt(fracMatch[1], 10);
+        const den = parseInt(fracMatch[2], 10);
+        if (den > 0 && num <= den) {
+          const isUsed = usedKw.test(back1) && !remainKw.test(back1);
+          const ratioPct = clampPct((num / den) * 100);
+          const remain = isUsed ? clampPct(100 - ratioPct) : ratioPct;
+          if (weeklyKw.test(back1)) weeklyCandidates.push(remain);
+          else if (shortKw.test(back1)) shortCandidates.push(remain);
+          else genericCandidates.push(remain);
         }
       }
 
-      if (/(reset|refresh|renew|重置|刷新|恢复|in\s+\d)/i.test(back1)) {
+      if (/(?:reset|refresh|renew|重置|刷新|恢复|in\s+\d)/i.test(back1)) {
         const mins = parseCountdownMinutes(line);
         if (mins !== null) {
           const isWeeklyCd = mins >= 12 * 60 || (weeklyKw.test(back3) && !shortKw.test(back1));
           if (isWeeklyCd) {
-            if (weeklyResetHours === null) {
-              weeklyResetHours = Math.max(1, Math.round(mins / 60));
-            }
+            if (weeklyResetHours === null) weeklyResetHours = Math.max(1, Math.round(mins / 60));
           } else if (shortResetMins === null) {
             shortResetMins = mins;
           }
@@ -142,7 +167,6 @@
       }
     }
 
-    // Secondary fallback: ARIA progressbars if text didn't yield both metrics
     if (shortCandidates.length === 0 && weeklyCandidates.length === 0 && genericCandidates.length === 0) {
       const bars = parseAriaProgressBars();
       for (const b of bars) {
@@ -155,35 +179,46 @@
     }
 
     const parsed = {};
-    if (shortCandidates.length > 0) {
-      parsed.shortRemain = shortCandidates[0];
-    } else if (genericCandidates.length > 0) {
-      parsed.shortRemain = genericCandidates[0];
-    }
+    if (shortCandidates.length > 0) parsed.shortRemain = shortCandidates[0];
+    else if (genericCandidates.length > 0) parsed.shortRemain = genericCandidates[0];
 
-    if (weeklyCandidates.length > 0) {
-      parsed.weeklyRemain = weeklyCandidates[0];
-    } else if (genericCandidates.length >= 2) {
-      parsed.weeklyRemain = genericCandidates[1];
-    }
+    if (weeklyCandidates.length > 0) parsed.weeklyRemain = weeklyCandidates[0];
+    else if (genericCandidates.length >= 2) parsed.weeklyRemain = genericCandidates[1];
 
     if (shortResetMins !== null) parsed.shortResetMins = shortResetMins;
     if (weeklyResetHours !== null) parsed.weeklyResetHours = weeklyResetHours;
 
+    const detectedPlan = detectPlanFromText(provider, rawText);
+    if (detectedPlan) parsed.plan = detectedPlan;
+
     return parsed;
   }
 
-  function isLikelyUsageView(provider) {
+  function isLikelyUsageView(provider, bodyText) {
     const url = (window.location.href || '').toLowerCase();
-    const txt = (document.body?.innerText || '').slice(0, 4000).toLowerCase();
+    const txt = (bodyText || '').toLowerCase();
     if (provider === 'gpt') {
-      return url.includes('usage') || url.includes('codex') || url.includes('settings') || txt.includes('5-hour') || txt.includes('usage limit');
+      return (
+        url.includes('usage') ||
+        url.includes('codex') ||
+        url.includes('settings') ||
+        /5\s*(?:hour|小时)|用量上限|每周限额|管理用量|usage\s*limit/i.test(txt)
+      );
     }
-    if (provider === 'claude') {
-      return url.includes('usage') || url.includes('settings') || txt.includes('current session') || txt.includes('weekly limits');
+    if (provider === 'grok') {
+      return (
+        url.includes('grok') ||
+        url.includes('usage') ||
+        url.includes('settings') ||
+        /supergrok|rate\s*limit|2\s*(?:hour|小时)|queries\s*left|剩余|限额|额度/i.test(txt)
+      );
     }
     if (provider === 'gemini') {
-      return url.includes('usage') || url.includes('rate-limit') || txt.includes('usage limit') || txt.includes('使用限额') || txt.includes('用量');
+      return (
+        url.includes('usage') ||
+        url.includes('rate-limit') ||
+        /usage\s*limit|使用限额|用量限制|rate\s*limit/i.test(txt)
+      );
     }
     return false;
   }
@@ -191,11 +226,13 @@
   function scrapeAndPersist(force = false) {
     const provider = detectProvider();
     if (!provider) return null;
-    if (!force && !isLikelyUsageView(provider)) return null;
 
     const text = document.body ? document.body.innerText || '' : '';
-    const parsed = parseQuotaText(text);
-    if (Object.keys(parsed).length === 0) {
+    if (!force && !isLikelyUsageView(provider, text)) return null;
+
+    const parsed = parseQuotaText(text, provider);
+    const hasMetrics = typeof parsed.shortRemain === 'number' || typeof parsed.weeklyRemain === 'number';
+    if (!hasMetrics) {
       return {
         provider,
         parsed: {},
@@ -228,28 +265,30 @@
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg && msg.type === 'VIBEQUOTA_SCRAPE_NOW') {
       const result = scrapeAndPersist(true);
-      const ok = Boolean(result && result.parsed && Object.keys(result.parsed).length > 0);
+      const ok = Boolean(
+        result &&
+        result.parsed &&
+        (typeof result.parsed.shortRemain === 'number' || typeof result.parsed.weeklyRemain === 'number')
+      );
       sendResponse({ ok, result });
     }
     return true;
   });
 
-  // Debounced MutationObserver to catch async React/SPA hydration of Settings > Usage panels
   let obsTimer = null;
   const observer = new MutationObserver(() => {
     if (obsTimer) return;
     obsTimer = setTimeout(() => {
       obsTimer = null;
       scrapeAndPersist(false);
-    }, 900);
+    }, 600);
   });
 
   if (document.body) {
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  // Initial delayed scans + periodic refresh
-  setTimeout(() => scrapeAndPersist(false), 1800);
-  setTimeout(() => scrapeAndPersist(false), 5000);
-  setInterval(() => scrapeAndPersist(false), 30000);
+  setTimeout(() => scrapeAndPersist(false), 1500);
+  setTimeout(() => scrapeAndPersist(false), 4500);
+  setInterval(() => scrapeAndPersist(false), 25000);
 })();

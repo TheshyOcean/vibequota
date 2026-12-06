@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "VibeQuota Web Sync",
-  "version": "1.0.0",
-  "description": "零密码自动采集 ChatGPT / Claude / Gemini 网页端真实额度与倒计时，并实时推送至 VibeQuota 看板。",
+  "version": "1.1.0",
+  "description": "零密码自动采集 ChatGPT (Codex) / Grok / Gemini 网页端真实额度与倒计时，并实时推送至 VibeQuota 看板。",
   "permissions": [
     "storage",
     "tabs",
@@ -10,7 +10,8 @@
   ],
   "host_permissions": [
     "https://chatgpt.com/*",
-    "https://claude.ai/*",
+    "https://grok.com/*",
+    "https://x.com/*",
     "https://gemini.google.com/*",
     "https://aistudio.google.com/*",
     "http://127.0.0.1/*",
@@ -20,7 +21,8 @@
     {
       "matches": [
         "https://chatgpt.com/*",
-        "https://claude.ai/*",
+        "https://grok.com/*",
+        "https://x.com/*",
         "https://gemini.google.com/*",
         "https://aistudio.google.com/*"
       ],

@@ -34,8 +34,8 @@ CRAWLER_STATUS_PATH = BASE_DIR / "crawler_status.json"
 INDEX_HTML_PATH = BASE_DIR / "index.html"
 
 PROVIDER_URLS: Dict[str, str] = {
-    "gpt": "https://chatgpt.com/#settings/Usage",
-    "claude": "https://claude.ai/settings/usage",
+    "gpt": "https://chatgpt.com/codex/settings/usage",
+    "grok": "https://grok.com/",
     "gemini": "https://gemini.google.com/app",
 }
 
@@ -127,23 +127,20 @@ def parse_quota_text(page_text: str) -> Dict[str, Any]:
     short_reset_mins: Optional[int] = None
     weekly_reset_hours: Optional[int] = None
 
-    short_kw = re.compile(r"(?:(?<!\d)(?<!d\s)(?<!天\s)5\s*(?:h|hr|hrs|hour|hours|小时)\b|five[- ]hour|session|current|当前|窗口)", re.I)
-    weekly_kw = re.compile(r"(week|weekly|每周|周额度|7\s*day|month|monthly|每月)", re.I)
-    used_kw = re.compile(r"(used|spent|consumed|已用|已消耗|使用率|usage)", re.I)
-    remain_kw = re.compile(r"(remain|remaining|left|available|剩余|可用|余量)", re.I)
+    short_kw = re.compile(r"(?:(?<!\d)(?<!d\s)(?<!天\s)5\s*(?:(?:h|hr|hrs|hour|hours)\b|小时)|five[- ]hour|current\s*session|session\s*limit|当前会话|短窗口)", re.I)
+    weekly_kw = re.compile(r"(?:week|weekly|all\s*models|每周|周限额|周额度|周上限|7\s*day|month|monthly|每月)", re.I)
+    used_kw = re.compile(r"(?:used|spent|consumed|已用|已使用|已消耗|使用率)", re.I)
+    remain_kw = re.compile(r"(?:remain|remaining|left|available|剩余|可用|余量)", re.I)
 
     for idx, line in enumerate(lines):
-        # Label context: preceding line + current line (avoids next-line countdown like "4d 5h" leaking into label)
         label_ctx = " ".join(lines[max(0, idx - 1) : idx + 1])
-        # Full 3-line context for countdown detection
-        context = " ".join(lines[max(0, idx - 1) : min(len(lines), idx + 2)])
+        back3 = " ".join(lines[max(0, idx - 3) : idx + 1])
 
         for pct_match in re.finditer(r"(\d{1,3}(?:\.\d+)?)\s*%", line):
             raw_val = float(pct_match.group(1))
             if raw_val < 0 or raw_val > 100:
                 continue
 
-            # Determine whether the number represents remaining or used
             is_remain = bool(remain_kw.search(line))
             is_used = bool(used_kw.search(line))
             if not is_remain and not is_used:
@@ -152,9 +149,17 @@ def parse_quota_text(page_text: str) -> Dict[str, Any]:
 
             remain_val = _clamp_pct(100.0 - raw_val) if (is_used and not is_remain) else _clamp_pct(raw_val)
 
-            if weekly_kw.search(label_ctx) and not short_kw.search(line):
+            if short_kw.search(line):
+                short_candidates.append(remain_val)
+            elif weekly_kw.search(line):
                 weekly_candidates.append(remain_val)
             elif short_kw.search(label_ctx):
+                short_candidates.append(remain_val)
+            elif weekly_kw.search(label_ctx):
+                weekly_candidates.append(remain_val)
+            elif weekly_kw.search(back3) and not short_kw.search(label_ctx):
+                weekly_candidates.append(remain_val)
+            elif short_kw.search(back3):
                 short_candidates.append(remain_val)
             else:
                 generic_candidates.append(remain_val)
