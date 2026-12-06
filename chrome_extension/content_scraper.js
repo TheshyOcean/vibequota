@@ -67,9 +67,9 @@
       if (/Business\s*Standard/i.test(rawText)) return 'business';
       if (/(?:你的\s*Plus|Plus\s*(?:套餐|plan))/i.test(rawText)) return 'plus';
     } else if (provider === 'grok') {
-      if (/SuperGrok\s*Heavy/i.test(rawText)) return 'supergrok_heavy';
-      if (/SuperGrok/i.test(rawText)) return 'supergrok';
-      if (/Premium\+|X\s*Premium/i.test(rawText)) return 'x_premium';
+      if (/(?:Ultra\s*(?:有效|已包含|Active)|SuperGrok\s*Heavy)/i.test(rawText)) return 'supergrok_heavy';
+      if (/(?:Super\s*(?:有效|已包含|Active)|SuperGrok\s*(?:有效|已包含|Active))/i.test(rawText)) return 'supergrok';
+      if (/(?:Premium\+?\s*(?:有效|已包含|Active)|X\s*Premium\s*(?:有效|Active))/i.test(rawText)) return 'x_premium';
     } else if (provider === 'gemini') {
       if (/AI\s*Ultra/i.test(rawText)) return 'ai_ultra';
       if (/AI\s*Pro/i.test(rawText)) return 'ai_pro';
@@ -105,8 +105,8 @@
     let weeklyResetHours = null;
 
     // Do NOT put \b after CJK characters (\b only works on ASCII \w).
-    const shortKw = /(?:(?<!\d)(?<!d\s)(?<!天\s)[25]\s*(?:(?:h|hr|hrs|hour|hours)\b|小时)|five[- ]hour|two[- ]hour|current\s*session|session\s*limit|当前会话|短窗口|用量上限)/i;
-    const weeklyKw = /(?:week|weekly|daily|day|24\s*(?:h|hour|小时)|all\s*models|每周|每日|周限额|周额度|周上限|日限额|7\s*day|month|monthly|每月)/i;
+    const shortKw = /(?:(?<!\d)(?<!d\s)(?<!天\s)[25]\s*(?:(?:h|hr|hrs|hour|hours)\b|小时)|five[- ]hour|two[- ]hour|current\s*session|session\s*limit|当前会话|短窗口|5\s*小时用量上限)/i;
+    const weeklyKw = /(?:week|weekly|all\s*models|每周用量限额|每周用量|每周限额|每周|周限额|周额度|周上限|7\s*day|month|monthly|每月)/i;
     const usedKw = /(?:used|spent|consumed|已用|已使用|已消耗|使用率)/i;
     const remainKw = /(?:remain|remaining|left|available|剩余|可用|余量)/i;
 
@@ -207,10 +207,10 @@
     }
     if (provider === 'grok') {
       return (
-        url.includes('grok') ||
+        url.includes('/dashboard/usage') ||
         url.includes('usage') ||
         url.includes('settings') ||
-        /supergrok|rate\s*limit|2\s*(?:hour|小时)|queries\s*left|剩余|限额|额度/i.test(txt)
+        /每周用量限额|会员与用量|weekly\s*usage\s*limit|included\s*in\s*(?:premium|super|ultra)/i.test(txt)
       );
     }
     if (provider === 'gemini') {

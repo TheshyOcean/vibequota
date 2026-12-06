@@ -124,169 +124,129 @@ async function fetchChatGptWhamUsage() {
   }
 }
 
-async function fetchGrokRateLimits() {
-  const diag = { provider: 'grok', endpoint: 'https://grok.com/rest/rate-limits', ok: false, attempts: [] };
-  const payloads = [
-    { requestKind: 'DEFAULT', modelName: 'grok-4.7' },
-    { requestKind: 'DEFAULT', modelName: 'grok-4.6' },
-    { requestKind: 'DEFAULT', modelName: 'grok-4' },
-    { requestKind: 'DEFAULT', modelName: 'grok-3' },
-  ];
+async function fetchGrokWeeklyUsageViaDashboard() {
+  const diag = { provider: 'grok', endpoint: 'https://grok.com/dashboard/usage', ok: false, mode: 'dashboard_silent' };
 
-  // Track observed maximums in local storage so we don't fabricate a fake denominator of 20
-  const peakKey = 'vibequota_grok_peaks';
-  const peakWrap = await chrome.storage.local.get([peakKey]);
-  const peaks = { ...(peakWrap[peakKey] || {}) };
-
-  function extractBucket(obj, bucketName) {
-    if (!obj || typeof obj !== 'object') return null;
-    const rem = typeof obj.remainingQueries === 'number'
-      ? obj.remainingQueries
-      : typeof obj.remainingTokens === 'number'
-      ? obj.remainingTokens
-      : typeof obj.remaining === 'number'
-      ? obj.remaining
-      : null;
-    if (rem === null) return null;
-
-    const explicitTotal = typeof obj.totalQueries === 'number' && obj.totalQueries > 0
-      ? obj.totalQueries
-      : typeof obj.totalTokens === 'number' && obj.totalTokens > 0
-      ? obj.totalTokens
-      : typeof obj.maxQueries === 'number' && obj.maxQueries > 0
-      ? obj.maxQueries
-      : typeof obj.limit === 'number' && obj.limit > 0
-      ? obj.limit
-      : null;
-
-    const unit = typeof obj.remainingQueries === 'number' ? '次' : 'tokens';
-    let denom = explicitTotal;
-    if (!denom) {
-      const prevPeak = Number(peaks[bucketName]) || 0;
-      const nextPeak = Math.max(prevPeak, rem);
-      if (nextPeak > 0) {
-        peaks[bucketName] = nextPeak;
-        denom = nextPeak;
-      }
-    }
-
-    const pct = denom && denom > 0 ? clampPct((rem / denom) * 100) : null;
-    const waitSec = typeof obj.waitTimeSeconds === 'number' && obj.waitTimeSeconds > 0
-      ? obj.waitTimeSeconds
-      : typeof obj.windowSizeSeconds === 'number' && obj.windowSizeSeconds > 0
-      ? obj.windowSizeSeconds
-      : null;
-
-    return { rem, total: explicitTotal, denom, pct, unit, waitSec };
-  }
-
-  for (const bodyObj of payloads) {
+  async function tryScrapeTab(tabId) {
     try {
-      const res = await fetch('https://grok.com/rest/rate-limits', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(bodyObj),
-      });
-      const attempt = { model: bodyObj.modelName, kind: bodyObj.requestKind, status: res.status };
-      if (!res.ok) {
-        attempt.error = `HTTP ${res.status}`;
-        diag.attempts.push(attempt);
-        diag.error = `Grok HTTP ${res.status}`;
-        if (res.status === 401 || res.status === 403) break;
-        continue;
+      const resp = await chrome.tabs.sendMessage(tabId, { type: 'VIBEQUOTA_SCRAPE_NOW' });
+      if (resp && resp.ok && resp.result?.parsed) return resp.result;
+    } catch (_err) {
+      try {
+        await chrome.scripting.executeScript({ target: { tabId }, files: ['content_scraper.js'] });
+        const resp2 = await chrome.tabs.sendMessage(tabId, { type: 'VIBEQUOTA_SCRAPE_NOW' });
+        if (resp2 && resp2.ok && resp2.result?.parsed) return resp2.result;
+        return resp2?.result || null;
+      } catch (_err2) {
+        return null;
       }
+    }
+    return null;
+  }
 
-      const json = await res.json();
-      attempt.keys = Object.keys(json || {});
-      attempt.sample = JSON.stringify(json).slice(0, 260);
-      diag.attempts.push(attempt);
-
-      // Parse primary (lowEffort / top-level) and secondary (highEffort / reasoning) buckets
-      const lowBucket = extractBucket(json?.lowEffortRateLimits, `low_${bodyObj.modelName}`) || extractBucket(json, `top_${bodyObj.modelName}`);
-      const highBucket = extractBucket(json?.highEffortRateLimits, `high_${bodyObj.modelName}`);
-
-      if (lowBucket || highBucket) {
-        await chrome.storage.local.set({ [peakKey]: peaks });
-        const parsed = {
-          source: 'grok_api',
-          modelName: bodyObj.modelName,
-          updatedAt: new Date().toISOString(),
-        };
-        if (lowBucket) {
-          if (lowBucket.pct !== null) parsed.shortRemain = lowBucket.pct;
-          parsed.shortRawNote = lowBucket.total
-            ? `剩余 ${lowBucket.rem}/${lowBucket.total} ${lowBucket.unit}`
-            : `剩余 ${lowBucket.rem} ${lowBucket.unit}`;
-          if (lowBucket.waitSec) parsed.shortResetMins = Math.max(1, Math.ceil(lowBucket.waitSec / 60));
-        }
-        if (highBucket) {
-          if (highBucket.pct !== null) parsed.weeklyRemain = highBucket.pct;
-          parsed.weeklyRawNote = highBucket.total
-            ? `推理剩余 ${highBucket.rem}/${highBucket.total} ${highBucket.unit}`
-            : `推理剩余 ${highBucket.rem} ${highBucket.unit}`;
-          if (highBucket.waitSec) parsed.weeklyResetHours = Math.max(1, Math.ceil(highBucket.waitSec / 3600));
-        }
-
-        diag.ok = true;
-        diag.parsed = parsed;
-        return { data: parsed, diag };
-      }
-    } catch (err) {
-      diag.error = String(err);
-      diag.attempts.push({ model: bodyObj.modelName, error: String(err) });
+  // 1. If user already has grok.com/dashboard/usage open, read directly without touching tabs
+  const existing = await chrome.tabs.query({ url: ['https://grok.com/dashboard/usage*'] });
+  if (existing.length > 0 && existing[0].id) {
+    diag.mode = 'existing_dashboard_tab';
+    const res = await tryScrapeTab(existing[0].id);
+    if (res && res.parsed && (typeof res.parsed.weeklyRemain === 'number' || typeof res.parsed.shortRemain === 'number')) {
+      diag.ok = true;
+      diag.parsed = res.parsed;
+      return { data: { ...res.parsed, source: 'grok_dashboard', updatedAt: new Date().toISOString() }, diag };
     }
   }
 
-  return { data: null, diag };
+  // 2. Otherwise open an inactive ephemeral tab to grok.com/dashboard/usage, capture real weekly %, and auto-close
+  let tempTabId = null;
+  try {
+    const created = await chrome.tabs.create({ url: 'https://grok.com/dashboard/usage', active: false });
+    tempTabId = created.id;
+    diag.mode = 'ephemeral_background_tab';
+
+    const deadline = Date.now() + 9000;
+    let lastSample = '';
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 900));
+      const res = await tryScrapeTab(tempTabId);
+      if (res && res.parsed && (typeof res.parsed.weeklyRemain === 'number' || typeof res.parsed.shortRemain === 'number')) {
+        diag.ok = true;
+        diag.parsed = res.parsed;
+        return { data: { ...res.parsed, source: 'grok_dashboard', updatedAt: new Date().toISOString() }, diag };
+      }
+      if (res?.sample) lastSample = res.sample;
+    }
+    diag.error = '超时未在 grok.com/dashboard/usage 读取到周用量百分比（请确认已登录 grok.com）';
+    if (lastSample) diag.sample = lastSample;
+    return { data: null, diag };
+  } catch (err) {
+    diag.error = String(err);
+    return { data: null, diag };
+  } finally {
+    if (tempTabId !== null) {
+      try {
+        await chrome.tabs.remove(tempTabId);
+      } catch (_e) {
+        /* tab already closed */
+      }
+    }
+  }
 }
 
+let syncInFlight = null;
+
 async function runSilentBackgroundSync() {
-  const [gptRes, grokRes] = await Promise.all([
-    fetchChatGptWhamUsage(),
-    fetchGrokRateLimits(),
-  ]);
+  if (syncInFlight) return syncInFlight;
+  syncInFlight = (async () => {
+    const [gptRes, grokRes] = await Promise.all([
+      fetchChatGptWhamUsage(),
+      fetchGrokWeeklyUsageViaDashboard(),
+    ]);
 
-  const nowIso = new Date().toISOString();
-  const prevWrap = await chrome.storage.local.get([STORAGE_KEY]);
-  const prev = prevWrap[STORAGE_KEY] || { providers: {}, updatedAt: null };
-  const nextProviders = { ...(prev.providers || {}) };
+    const nowIso = new Date().toISOString();
+    const prevWrap = await chrome.storage.local.get([STORAGE_KEY]);
+    const prev = prevWrap[STORAGE_KEY] || { providers: {}, updatedAt: null };
+    const nextProviders = { ...(prev.providers || {}) };
 
-  let updatedAny = false;
-  if (gptRes.data) {
-    nextProviders.gpt = { ...(nextProviders.gpt || {}), ...gptRes.data };
-    updatedAny = true;
+    let updatedAny = false;
+    if (gptRes.data) {
+      nextProviders.gpt = { ...(nextProviders.gpt || {}), ...gptRes.data };
+      updatedAny = true;
+    }
+    if (grokRes.data) {
+      // Replace grok cleanly so old burst counts don't linger alongside real weekly pool
+      nextProviders.grok = { ...grokRes.data };
+      updatedAny = true;
+    }
+
+    const diagnostics = {
+      checkedAt: nowIso,
+      gpt: gptRes.diag,
+      grok: grokRes.diag,
+      gemini: {
+        provider: 'gemini',
+        ok: Boolean(nextProviders.gemini && (typeof nextProviders.gemini.shortRemain === 'number' || typeof nextProviders.gemini.weeklyRemain === 'number')),
+        note: 'Google 未开放剩余额度 JSON 接口，仅在访问 AI Studio/Gemini 限额页时被动同步或手动校准',
+      },
+    };
+
+    await chrome.storage.local.set({
+      [DIAG_KEY]: diagnostics,
+      ...(updatedAny ? { [STORAGE_KEY]: { providers: nextProviders, updatedAt: nowIso } } : {}),
+    });
+
+    return {
+      ok: updatedAny,
+      providers: nextProviders,
+      diagnostics,
+      updatedAt: updatedAny ? nowIso : prev.updatedAt,
+    };
+  })();
+
+  try {
+    return await syncInFlight;
+  } finally {
+    syncInFlight = null;
   }
-  if (grokRes.data) {
-    nextProviders.grok = { ...(nextProviders.grok || {}), ...grokRes.data };
-    updatedAny = true;
-  }
-
-  const diagnostics = {
-    checkedAt: nowIso,
-    gpt: gptRes.diag,
-    grok: grokRes.diag,
-    gemini: {
-      provider: 'gemini',
-      ok: Boolean(nextProviders.gemini && (typeof nextProviders.gemini.shortRemain === 'number' || typeof nextProviders.gemini.weeklyRemain === 'number')),
-      note: 'Google 未开放剩余额度 JSON 接口，仅在访问 AI Studio/Gemini 限额页时被动同步或手动校准',
-    },
-  };
-
-  await chrome.storage.local.set({
-    [DIAG_KEY]: diagnostics,
-    ...(updatedAny ? { [STORAGE_KEY]: { providers: nextProviders, updatedAt: nowIso } } : {}),
-  });
-
-  return {
-    ok: updatedAny,
-    providers: nextProviders,
-    diagnostics,
-    updatedAt: updatedAny ? nowIso : prev.updatedAt,
-  };
 }
 
 // Schedule periodic 5-minute silent refresh

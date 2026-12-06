@@ -360,7 +360,9 @@
     }
     .grid-3 .btn-sm {
       border-radius: 9px;
-      padding: 6px 8px;
+      padding: 6px 6px;
+      font-size: 11px;
+      white-space: nowrap;
     }
 
     .mobile-menu-trigger {
@@ -1702,35 +1704,35 @@
           name: 'Grok / Cursor',
           vendor: 'xAI · Chat / Bot / Build',
           plateNo: 'B · 02',
-          shortWindowLabel: 'Grok / Bot / Cursor 共享池',
+          shortWindowLabel: '2 小时滑动窗口',
           cliCmd: 'https://grok.com/dashboard/usage',
           cliLabel: 'grok.com/dashboard/usage',
           barVar: 'var(--bar-grok)',
           resetBtnLabel: '手动刷新窗口',
           plans: {
+            x_premium: {
+              label: 'Premium (共享周池)',
+              hasShort: false,
+              periodLabel: '每周用量限额',
+              desc: 'Grok Chat、Grok Bot、Grok Build 与 Cursor 第一方模型共用每周用量限额。',
+            },
             supergrok: {
-              label: 'X Super (共享周池)',
-              hasShort: true,
-              periodLabel: '推理 / Other Models 额度',
-              desc: 'Grok Chat、Grok Bot、Grok Build 与 Cursor 第一方模型共用每周共享池。',
+              label: 'Super (高配共享周池)',
+              hasShort: false,
+              periodLabel: '每周用量限额',
+              desc: '更高配每周共享用量池，覆盖 Grok 全套与 Cursor 第一方模型。',
             },
             supergrok_heavy: {
-              label: 'X Ultra (旗舰共享周池)',
-              hasShort: true,
-              periodLabel: '推理 / Other Models 额度',
+              label: 'Ultra (旗舰共享周池)',
+              hasShort: false,
+              periodLabel: '每周用量限额',
               desc: '旗舰每周共享池（Grok 4.5–4.7 / Composer 2.5）+ 独立第三方模型额度。',
             },
-            x_premium: {
-              label: 'X Premium (基础共享周池)',
-              hasShort: true,
-              periodLabel: '推理 / Other Models 额度',
-              desc: '覆盖 Grok 网页端、Grok Bot 与 Cursor 第一方模型每周额度。',
-            },
             free: {
-              label: 'Legacy / Free',
+              label: 'Free (免费版)',
               hasShort: true,
-              periodLabel: '月度 / 第三方模型池',
-              desc: '按月或 2 小时窗口计费，与 grok.com/dashboard/usage 同步。',
+              periodLabel: '每日上限',
+              desc: '每 2 小时刷新基础对话与图片生成次数。',
             },
           },
         },
@@ -2028,7 +2030,7 @@ if __name__ == "__main__":
               lastUpdatedAt: null,
             },
             grok: {
-              plan: 'supergrok',
+              plan: 'x_premium',
               shortRemain: null,
               weeklyRemain: null,
               shortResetAt: null,
@@ -3684,8 +3686,8 @@ if __name__ == "__main__":
 
                 <div class="stack-2" style="padding-top: 12px; border-top: 1px solid var(--rule);">
                   <div class="grid-3">
-                    <button data-action="consume5" data-provider="${key}" class="btn btn-sm mono" ${hasAny ? '' : 'disabled'}>-5% 消耗</button>
-                    <button data-action="consume15" data-provider="${key}" class="btn btn-sm mono" ${hasAny ? '' : 'disabled'}>-15% 冲刺</button>
+                    <button data-action="consume5" data-provider="${key}" class="btn btn-sm mono" ${hasAny ? '' : 'disabled'}>-5%</button>
+                    <button data-action="consume15" data-provider="${key}" class="btn btn-sm mono" ${hasAny ? '' : 'disabled'}>-15%</button>
                     <button data-action="calibrate" data-provider="${key}" class="btn btn-sm">校准</button>
                   </div>
                   <div style="display: flex; gap: 8px;">
