@@ -1205,15 +1205,15 @@
               <div class="row-between">
                 <div>
                   <div class="kicker">PLATE 01 · EASING CAM</div>
-                  <div style="font-size: 13px; font-weight: 600; margin-top: 2px;">三家 5h 窗口时间线接力</div>
+                  <div style="font-size: 13px; font-weight: 600; margin-top: 2px;">四平台余量时间线接力</div>
                 </div>
                 <span class="motion-formula">s = ease(t)</span>
               </div>
               <div class="motion-canvas-wrap">
-                <canvas id="canvas-easing-cam" aria-label="三家窗口立方缓动曲线图解"></canvas>
+                <canvas id="canvas-easing-cam" aria-label="四平台窗口立方缓动曲线图解"></canvas>
               </div>
               <div class="row-between" style="font-size: 11px; color: var(--ink-3);">
-                <span>映射：缓动取样 → 三段滑块位移</span>
+                <span>映射：缓动取样 → 四段滑块位移</span>
                 <span class="mono" id="cam-status-note">S-CURVE · OUT · IN</span>
               </div>
             </div>
@@ -1223,7 +1223,7 @@
               <div class="row-between">
                 <div>
                   <div class="kicker">PLATE 02 · PIN FIELD</div>
-                  <div style="font-size: 13px; font-weight: 600; margin-top: 2px;">三家余量等轴测针阵</div>
+                  <div style="font-size: 13px; font-weight: 600; margin-top: 2px;">四平台余量等轴测针阵</div>
                 </div>
                 <span class="motion-formula">delay = d × Δt</span>
               </div>
@@ -2298,10 +2298,10 @@ if __name__ == "__main__":
         const cycleSec = Math.max(1.8, ((state.motionParams?.easeDur || 650) * 3.8) / 1000);
         const phase = state.motionEnabled ? (motionState.clock % cycleSec) / cycleSec : 0.62;
         const tracks = [
-          { key: 'gpt', label: 'GPT', ease: easeCubicInOut },
-          { key: 'grok', label: 'GROK', ease: easeCubicOut },
-          { key: 'antigravity', label: 'AGY', ease: easeCubicInOut },
-          { key: 'gemini', label: 'GEMINI', ease: easeCubicIn },
+          { key: 'gpt', label: 'GPT', ease: easeCubicInOut, color: pal.brand.gpt },
+          { key: 'grok', label: 'GROK', ease: easeCubicOut, color: pal.brand.grok },
+          { key: 'antigravity', label: 'AGY', ease: easeCubicInOut, color: pal.brand.agyGemini },
+          { key: 'gemini', label: 'GEMINI', ease: easeCubicIn, color: pal.brand.gemini },
         ];
 
         const rx0 = px0 + plotW + 18;
@@ -2349,7 +2349,7 @@ if __name__ == "__main__":
 
           if (hasData) {
             const qx = rx0 + eff * rw;
-            ctx.strokeStyle = isBest ? pal.vermilion : pal.ink;
+            ctx.strokeStyle = tr.color || (isBest ? pal.vermilion : pal.ink);
             ctx.lineWidth = 2.5;
             ctx.beginPath();
             ctx.moveTo(rx0, ty);
@@ -2357,7 +2357,7 @@ if __name__ == "__main__":
             ctx.stroke();
 
             const beadX = rx0 + eff * rw * (state.motionEnabled ? (0.15 + 0.85 * relayS) : 1);
-            ctx.fillStyle = isActiveRelay || isBest ? pal.vermilion : pal.ink;
+            ctx.fillStyle = isActiveRelay ? pal.vermilion : (tr.color || pal.ink);
             ctx.fillRect(beadX - 3, ty - 5, 6, 10);
           }
         });
@@ -2434,14 +2434,15 @@ if __name__ == "__main__":
             ctx.fill();
 
             if (hasBandData || waveLift > 1.5) {
-              ctx.strokeStyle = isHot ? pal.vermilion : pal.ink2;
-              ctx.lineWidth = waveLift > 4.5 ? 1.8 : 1.15;
+              const bandColor = pKey === 'gpt' ? pal.brand.gpt : pKey === 'grok' ? pal.brand.grok : pKey === 'antigravity' ? pal.brand.agyGemini : pal.brand.gemini;
+              ctx.strokeStyle = waveLift > 4.5 ? pal.vermilion : (hasBandData ? bandColor : pal.ink2);
+              ctx.lineWidth = waveLift > 4.5 ? 1.8 : 1.25;
               ctx.beginPath();
               ctx.moveTo(isoX, isoY);
               ctx.lineTo(isoX, isoY - pinH);
               ctx.stroke();
 
-              ctx.fillStyle = isHot ? pal.vermilion : pal.ink;
+              ctx.fillStyle = waveLift > 4.5 ? pal.vermilion : (hasBandData ? bandColor : pal.ink);
               ctx.beginPath();
               ctx.arc(isoX, isoY - pinH, waveLift > 4.5 ? 2.8 : 2.1, 0, Math.PI * 2);
               ctx.fill();
@@ -3456,6 +3457,14 @@ if __name__ == "__main__":
         const planMeta = PLAN_CATALOG[providerKey].plans[p.plan] || Object.values(PLAN_CATALOG[providerKey].plans)[0];
         const hasS = typeof p.shortRemain === 'number';
         const hasW = typeof p.weeklyRemain === 'number';
+        // Antigravity has two INDEPENDENT model pools (Gemini pool vs Claude pool):
+        // exhausting Claude (0%) does NOT block Gemini (25%), so usable headroom is the max of the two pools.
+        if (providerKey === 'antigravity') {
+          if (hasS && hasW) return Math.max(p.shortRemain, p.weeklyRemain);
+          if (hasS) return p.shortRemain;
+          if (hasW) return p.weeklyRemain;
+          return null;
+        }
         if (planMeta.hasShort) {
           if (hasS && hasW) return Math.min(p.shortRemain, p.weeklyRemain);
           if (hasS) return p.shortRemain;
