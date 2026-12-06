@@ -1213,9 +1213,12 @@
                 <canvas id="canvas-easing-cam" aria-label="四平台窗口立方缓动曲线图解"></canvas>
               </div>
               <div class="row-between" style="font-size: 11px; color: var(--ink-3);">
-                <span>映射：缓动取样 → 四段滑块位移</span>
+                <span>映射：缓动取样 → 五池滑块位移</span>
                 <span class="mono" id="cam-status-note">5-POOL · S-CURVE</span>
               </div>
+              <p style="margin: 2px 0 0; padding-top: 8px; border-top: 1px dashed var(--rule); font-size: 11.5px; line-height: 1.55; color: var(--ink-2);">
+                <strong style="color: var(--ink);">怎么看：</strong>左侧 S 曲线标出各模型池余量位置（越靠右上越充裕），右侧 5 条彩色横槽实时显示 <span class="mono">GPT / GROK / AGY·G / AGY·C / GEM</span> 当前剩余比例。
+              </p>
             </div>
 
             <!-- PLATE 02 · PIN FIELD (delay = distance × Δt) -->
@@ -1234,6 +1237,9 @@
                 <span>映射：余量高度 + 距离 → 波峰延迟</span>
                 <span class="mono" id="pin-status-note">点击画布 / 消耗触发传播</span>
               </div>
+              <p style="margin: 2px 0 0; padding-top: 8px; border-top: 1px dashed var(--rule); font-size: 11.5px; line-height: 1.55; color: var(--ink-2);">
+                <strong style="color: var(--ink);">怎么看：</strong>每组立针高度 = 该池实时剩余额度（越高越宽裕，贴平代表已耗尽或未采集）；额度变化或点击画布时会向外传播波峰涟漪。
+              </p>
             </div>
 
             <!-- PLATE 08 · FIELD PLOTTER (v = field(x, y)) -->
@@ -1252,6 +1258,9 @@
                 <span>映射：余量紧张度与 Diff → 轨迹卷曲</span>
                 <span class="mono" id="field-status-note">LAMINAR · 稳态</span>
               </div>
+              <p style="margin: 2px 0 0; padding-top: 8px; border-top: 1px dashed var(--rule); font-size: 11.5px; line-height: 1.55; color: var(--ink-2);">
+                <strong style="color: var(--ink);">怎么看：</strong>把所有已采集池子的平均消耗率换算成全局压力 <span class="mono">PRESSURE</span>（均余越低压力越高）——<strong>余量充裕时流线平直舒缓（稳态）</strong>；<strong>额度吃紧或官方重置政策发生变动时，流线越卷曲加速（湍流告警）</strong>，红点为重点巡检粒子。
+              </p>
             </div>
           </div>
         </div>
@@ -2626,7 +2635,10 @@ if __name__ == "__main__":
         // Bottom drafting label
         ctx.fillStyle = pal.ink3;
         ctx.font = '400 9.5px "JetBrains Mono", monospace';
-        ctx.fillText(`PRESSURE ${(pressure * 100).toFixed(0)}% · CURL ${(0.55 + pressure * 1.45).toFixed(2)}`, 10, h - 6);
+        const fieldCaption = hasAnyReal
+          ? `总压力 ${(pressure * 100).toFixed(0)}%（均余 ${Math.round(avgRemain)}%）· 卷曲 ${(0.55 + pressure * 1.45).toFixed(2)}`
+          : '等待采集 · 稳态待机';
+        ctx.fillText(fieldCaption, 10, h - 6);
       }
 
       // PLATE 15 · PARAMETER GEAR (Tweakpane calibration dialog mechanical feedback)
