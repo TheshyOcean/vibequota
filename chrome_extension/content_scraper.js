@@ -31,6 +31,35 @@
     return diffMins > 0 && diffMins <= 24 * 60 ? diffMins : null;
   }
 
+  function parseDateResetMinutes(text) {
+    // Handles Chinese dates like "12月10日 重置" or English "Dec 10"
+    if (!text) return null;
+    const now = new Date();
+    let month = null;
+    let day = null;
+
+    const cnDate = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+    if (cnDate) {
+      month = parseInt(cnDate[1], 10) - 1;
+      day = parseInt(cnDate[2], 10);
+    } else {
+      const enDate = text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})\b/i);
+      if (enDate) {
+        const months = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+        month = months[enDate[1].toLowerCase().slice(0, 3)];
+        day = parseInt(enDate[2], 10);
+      }
+    }
+
+    if (month === null || day === null || month < 0 || month > 11 || day < 1 || day > 31) return null;
+    const target = new Date(now.getFullYear(), month, day, 0, 0, 0, 0);
+    if (target.getTime() <= now.getTime()) {
+      target.setFullYear(target.getFullYear() + 1);
+    }
+    const diffMins = Math.round((target.getTime() - now.getTime()) / 60000);
+    return diffMins > 0 && diffMins <= 45 * 24 * 60 ? diffMins : null;
+  }
+
   function parseCountdownMinutes(text) {
     if (!text) return null;
     const s = text.toLowerCase();
@@ -55,7 +84,7 @@
       if (mins > 0) return mins;
     }
 
-    return parseClockTimeMinutes(text);
+    return parseClockTimeMinutes(text) || parseDateResetMinutes(text);
   }
 
   function detectPlanFromText(provider, rawText) {
@@ -112,10 +141,12 @@
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+      const nextLine = lines[i + 1] || '';
       const back1 = lines.slice(Math.max(0, i - 1), i + 1).join(' ');
       const back3 = lines.slice(Math.max(0, i - 3), i + 1).join(' ');
+      const around1 = lines.slice(Math.max(0, i - 1), Math.min(lines.length, i + 2)).join(' ');
 
-      // 1) Percentage patterns (e.g. "5 小时用量上限 剩余 86%", "每周限额 剩余 72%", "18% used")
+      // 1) Percentage patterns (handles both "54% 已用" on same line AND "54%\n已用" split across adjacent DOM nodes!)
       const pctMatches = [...line.matchAll(/(\d{1,3}(?:\.\d+)?)\s*%/g)];
       for (const m of pctMatches) {
         const val = parseFloat(m[1]);
@@ -123,6 +154,11 @@
 
         let isRemain = remainKw.test(line);
         let isUsed = usedKw.test(line);
+        if (!isRemain && !isUsed && nextLine && !/\d\s*%/.test(nextLine)) {
+          // Check immediate next line first (e.g. "54%" followed by "已用" or "used")
+          isRemain = remainKw.test(nextLine);
+          isUsed = usedKw.test(nextLine);
+        }
         if (!isRemain && !isUsed) {
           isRemain = remainKw.test(back1);
           isUsed = usedKw.test(back1);
@@ -139,7 +175,7 @@
         else genericCandidates.push(remain);
       }
 
-      // 2) Fraction / ratio patterns common in Grok & Gemini (e.g. "12 / 20 remaining", "18/50 queries left")
+      // 2) Fraction / ratio patterns
       const fracMatch = line.match(/(\d{1,4})\s*\/\s*(\d{1,4})/);
       if (fracMatch && /(?:query|queries|message|messages|prompt|prompts|request|requests|limit|left|remain|used|次|条|剩余|已用|额度|上限)/i.test(back1)) {
         const num = parseInt(fracMatch[1], 10);
@@ -154,8 +190,8 @@
         }
       }
 
-      if (/(?:reset|refresh|renew|重置|刷新|恢复|in\s+\d)/i.test(back1)) {
-        const mins = parseCountdownMinutes(line);
+      if (/(?:reset|refresh|renew|重置|刷新|恢复|in\s+\d|天后|小时后)/i.test(around1)) {
+        const mins = parseCountdownMinutes(line) || parseCountdownMinutes(around1);
         if (mins !== null) {
           const isWeeklyCd = mins >= 12 * 60 || (weeklyKw.test(back3) && !shortKw.test(back1));
           if (isWeeklyCd) {

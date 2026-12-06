@@ -70,10 +70,18 @@
       --warn-bg: rgba(133, 82, 14, 0.09);
       --warn-bd: rgba(133, 82, 14, 0.32);
 
-      --bar-gpt: #263830;
-      --bar-grok: #5A4636;
-      --bar-antigravity: #3B3654;
-      --bar-gemini: #2B3B52;
+      /* Brand theme colors for unmistakable per-provider visual recognition */
+      --brand-gpt: #10A37F;
+      --brand-grok: #2563EB;
+      --brand-agy-gemini: #6366F1;
+      --brand-agy-claude: #D97757;
+      --brand-gemini: #7C6BF5;
+
+      --bar-gpt: linear-gradient(90deg, #0D9473 0%, #1FC29B 100%);
+      --bar-grok: linear-gradient(90deg, #1D4ED8 0%, #3B82F6 100%);
+      --bar-agy-gemini: linear-gradient(90deg, #4285F4 0%, #8B5CF6 100%);
+      --bar-agy-claude: linear-gradient(90deg, #D97757 0%, #EA9A7D 100%);
+      --bar-gemini: linear-gradient(90deg, #4285F4 0%, #7C6BF5 55%, #C084FC 100%);
       --bar-active: var(--vermilion);
 
       --btn-primary-bg: #1A1916;
@@ -103,10 +111,17 @@
       --warn-bg: rgba(240, 201, 117, 0.11);
       --warn-bd: rgba(240, 201, 117, 0.30);
 
-      --bar-gpt: #B8D4B2;
-      --bar-grok: #E5C898;
-      --bar-antigravity: #D5C5F0;
-      --bar-gemini: #B2C6E0;
+      --brand-gpt: #19C37D;
+      --brand-grok: #60A5FA;
+      --brand-agy-gemini: #818CF8;
+      --brand-agy-claude: #F08E6E;
+      --brand-gemini: #A78BFA;
+
+      --bar-gpt: linear-gradient(90deg, #10A37F 0%, #34D399 100%);
+      --bar-grok: linear-gradient(90deg, #3B82F6 0%, #60A5FA 100%);
+      --bar-agy-gemini: linear-gradient(90deg, #60A5FA 0%, #A78BFA 100%);
+      --bar-agy-claude: linear-gradient(90deg, #E07D5C 0%, #F4A58A 100%);
+      --bar-gemini: linear-gradient(90deg, #60A5FA 0%, #A78BFA 55%, #E879F9 100%);
       --bar-active: var(--vermilion);
 
       --btn-primary-bg: #FFF0CA;
@@ -1659,7 +1674,9 @@
           plateNo: 'A · 01',
           cliCmd: '/usage',
           cliLabel: 'Codex CLI: /usage',
+          brandHexVar: '--brand-gpt',
           barVar: 'var(--bar-gpt)',
+          secondaryBarVar: 'var(--bar-gpt)',
           resetBtnLabel: '兑换预存重置',
           plans: {
             plus: {
@@ -1707,7 +1724,9 @@
           shortWindowLabel: '2 小时滑动窗口',
           cliCmd: 'https://grok.com/dashboard/usage',
           cliLabel: 'grok.com/dashboard/usage',
+          brandHexVar: '--brand-grok',
           barVar: 'var(--bar-grok)',
+          secondaryBarVar: 'var(--bar-grok)',
           resetBtnLabel: '手动刷新窗口',
           plans: {
             x_premium: {
@@ -1743,7 +1762,10 @@
           shortWindowLabel: 'Gemini 模型池',
           cliCmd: 'agy --help',
           cliLabel: 'Antigravity CLI',
-          barVar: 'var(--bar-antigravity)',
+          brandHexVar: '--brand-agy-gemini',
+          secondaryBrandHexVar: '--brand-agy-claude',
+          barVar: 'var(--bar-agy-gemini)',
+          secondaryBarVar: 'var(--bar-agy-claude)',
           resetBtnLabel: '刷新双池周期',
           plans: {
             pro: {
@@ -1766,7 +1788,9 @@
           plateNo: 'D · 04',
           cliCmd: 'https://gemini.google.com/app',
           cliLabel: 'Settings > Usage Limits',
+          brandHexVar: '--brand-gemini',
           barVar: 'var(--bar-gemini)',
+          secondaryBarVar: 'var(--bar-gemini)',
           resetBtnLabel: '手动刷新窗口',
           plans: {
             standard: {
@@ -2136,6 +2160,13 @@ if __name__ == "__main__":
           ink3: cs.getPropertyValue('--ink-3').trim() || '#706B61',
           rule: cs.getPropertyValue('--rule').trim() || '#D6CEBE',
           vermilion: cs.getPropertyValue('--vermilion').trim() || '#C83E2B',
+          brand: {
+            gpt: cs.getPropertyValue('--brand-gpt').trim() || '#10A37F',
+            grok: cs.getPropertyValue('--brand-grok').trim() || '#2563EB',
+            agyGemini: cs.getPropertyValue('--brand-agy-gemini').trim() || '#6366F1',
+            agyClaude: cs.getPropertyValue('--brand-agy-claude').trim() || '#D97757',
+            gemini: cs.getPropertyValue('--brand-gemini').trim() || '#7C6BF5',
+          },
         };
       }
 
@@ -2910,16 +2941,24 @@ if __name__ == "__main__":
               tube.pouring = 0;
             }
 
-            // Palette for this tube
+            // Provider-specific brand color for every glass test tube (Antigravity splits Gemini Indigo + Claude Terracotta!)
             const isPrimaryTube = sub === 0;
-            const baseColor = isBestGroup ? pal.vermilion : pal.ink;
-            const fillFront = isPrimaryTube
-              ? hexOrRgbWithAlpha(baseColor, isDark ? 0.88 : 0.90)
-              : hexOrRgbWithAlpha(baseColor, isDark ? 0.36 : 0.28);
-            const fillBack = isPrimaryTube
+            const provKey = PROVIDER_KEYS[g];
+            const baseColor = provKey === 'gpt'
+              ? pal.brand.gpt
+              : provKey === 'grok'
+              ? pal.brand.grok
+              : provKey === 'antigravity'
+              ? (isPrimaryTube ? pal.brand.agyGemini : pal.brand.agyClaude)
+              : pal.brand.gemini;
+            const useSolidSecondary = provKey === 'antigravity';
+            const fillFront = (isPrimaryTube || useSolidSecondary)
+              ? hexOrRgbWithAlpha(baseColor, isDark ? 0.88 : 0.88)
+              : hexOrRgbWithAlpha(baseColor, isDark ? 0.50 : 0.42);
+            const fillBack = (isPrimaryTube || useSolidSecondary)
               ? hexOrRgbWithAlpha(baseColor, isDark ? 0.56 : 0.52)
-              : hexOrRgbWithAlpha(baseColor, isDark ? 0.22 : 0.16);
-            const strokeColor = isBestGroup ? pal.vermilion : (isPrimaryTube ? pal.ink : pal.ink2);
+              : hexOrRgbWithAlpha(baseColor, isDark ? 0.30 : 0.24);
+            const strokeColor = baseColor;
             const isHovered = tubeState.hoverIdx === idx;
 
             // 1. Subtle glass vessel interior background
@@ -3596,7 +3635,10 @@ if __name__ == "__main__":
             const hasAny = hasS || hasW;
             const health = effective !== null ? getHealthMeta(effective) : { label: '未采集', cls: '' };
             const isBest = Boolean(bestKey && key === bestKey);
-            const fillStyle = isBest ? 'var(--bar-active)' : cfg.barVar;
+            const primaryFill = cfg.barVar;
+            const secondaryFill = cfg.secondaryBarVar || cfg.barVar;
+            const brandAccent = `var(${cfg.brandHexVar})`;
+            const secondaryAccent = cfg.secondaryBrandHexVar ? `var(${cfg.secondaryBrandHexVar})` : brandAccent;
 
             const planOptions = Object.entries(cfg.plans)
               .map(([pid, meta]) => `<option value="${pid}" ${pid === p.plan ? 'selected' : ''}>${escapeHtml(meta.label)}</option>`)
@@ -3616,11 +3658,11 @@ if __name__ == "__main__":
                     <span style="color: var(--ink-2);">${escapeHtml(cfg.shortWindowLabel || '5 小时滑动窗口')}</span>
                     <div class="row-wrap" style="gap: 8px;">
                       <span data-countdown-short="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${shortResetLabel}</span>
-                      <span class="mono" style="font-weight: 600; color: ${!hasS ? 'var(--ink-3)' : (isBest ? 'var(--vermilion)' : 'var(--ink)')};">${hasS ? p.shortRemain + '%' : '未采集'}</span>
+                      <span class="mono" style="font-weight: 600; color: ${!hasS ? 'var(--ink-3)' : brandAccent};">${hasS ? p.shortRemain + '%' : '未采集'}</span>
                     </div>
                   </div>
                   <div class="meter-track">
-                    <div class="meter-fill" style="width: ${hasS ? p.shortRemain : 0}%; background: ${fillStyle};"></div>
+                    <div class="meter-fill" style="width: ${hasS ? p.shortRemain : 0}%; background: ${primaryFill};"></div>
                   </div>
                 </div>
               `
@@ -3653,7 +3695,7 @@ if __name__ == "__main__":
                   <div class="row-between" style="align-items: flex-start;">
                     <div>
                       <div class="kicker">${cfg.plateNo} · ${escapeHtml(cfg.vendor)}</div>
-                      <h3 class="serif" style="margin: 2px 0 0; font-size: 24px; font-weight: 600; line-height: 1.15; color: var(--ink);">${escapeHtml(cfg.name)}</h3>
+                      <h3 class="serif" style="margin: 2px 0 0; font-size: 24px; font-weight: 600; line-height: 1.15; color: var(--ink); display: flex; align-items: center; gap: 8px;"><span style="width: 9px; height: 9px; border-radius: 50%; background: ${primaryFill}; display: inline-block; flex: none;"></span>${escapeHtml(cfg.name)}</h3>
                       <div style="font-size: 11px; color: var(--ink-3); margin-top: 2px;">${escapeHtml(extraHint)}</div>
                     </div>
                     <span class="badge ${health.cls}">${health.label}</span>
@@ -3674,11 +3716,11 @@ if __name__ == "__main__":
                         <span style="color: var(--ink-2);">${escapeHtml(planMeta.periodLabel)}</span>
                         <div class="row-wrap" style="gap: 8px;">
                           <span data-countdown-weekly="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${weeklyResetLabel}</span>
-                          <span class="mono" style="font-weight: 600; color: ${hasW ? 'var(--ink)' : 'var(--ink-3)'};">${hasW ? p.weeklyRemain + '%' : '未采集'}</span>
+                          <span class="mono" style="font-weight: 600; color: ${hasW ? secondaryAccent : 'var(--ink-3)'};">${hasW ? p.weeklyRemain + '%' : '未采集'}</span>
                         </div>
                       </div>
                       <div class="meter-track">
-                        <div class="meter-fill" style="width: ${hasW ? p.weeklyRemain : 0}%; background: ${fillStyle}; opacity: 0.72;"></div>
+                        <div class="meter-fill" style="width: ${hasW ? p.weeklyRemain : 0}%; background: ${secondaryFill}; opacity: ${key === 'antigravity' ? '1' : '0.82'};"></div>
                       </div>
                     </div>
                   </div>
