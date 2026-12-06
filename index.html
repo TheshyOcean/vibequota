@@ -1,0 +1,4442 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="atlas">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibeQuota — AN ATLAS OF AGENT QUOTAS</title>
+
+  <!-- Typography: English Serif Titles (Cormorant / EB Garamond) + Chinese Sans (Inter + System) + Tabular Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js & Lucide Icons -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       VibeQuota · Atlas of Web Motion + Casa Momo Editorial Restraint
+       来源：agent-shared-memory/创意/
+       - 仿旧科学期刊 / 建筑图纸：米白纸色底、细线分栏、英文衬线标题 + 中文无衬线说明
+       - 几乎只用墨黑与深灰，朱红仅标当前条目、焦点与正在变动的部分
+       - 深色境采用近黑橄榄 (#0E1201) 配暖奶油 (#FFF0CA)，避免纯黑纯白
+       - 字号阶梯 12/14/16/20/24/32，4/8px 间距，170ms 微交互，原生 dialog / popover / View Transitions
+       ========================================================================== */
+    :root {
+      /* Type scale: 12 / 14 / 16 / 20 / 24 / 32 */
+      --fs-xs: 0.75rem;   /* 12px */
+      --fs-sm: 0.875rem;  /* 14px */
+      --fs-md: 1rem;      /* 16px */
+      --fs-lg: 1.25rem;   /* 20px */
+      --fs-xl: 1.5rem;    /* 24px */
+      --fs-2xl: 2rem;     /* 32px */
+
+      /* Spacing scale (multiples of 4 & 8) */
+      --sp-1: 4px;
+      --sp-2: 8px;
+      --sp-3: 12px;
+      --sp-4: 16px;
+      --sp-6: 24px;
+      --sp-8: 32px;
+
+      /* Typography stacks */
+      --font-serif: "Cormorant Garamond", "Georgia", "Times New Roman", serif;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Motion */
+      --dur-hover: 170ms;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Atlas Light (米白纸色底 · 墨黑深灰 · 朱红标焦点与运动) */
+      --bg: #F5F1E8;
+      --surface: #FAF7F0;
+      --surface-alt: #EFE9DC;
+      --ink: #1A1916;
+      --ink-2: #4A4740;
+      --ink-3: #706B61;
+      --rule: #D6CEBE;
+      --rule-strong: #9E9686;
+      --track: #E5DEC9;
+      --vermilion: #C83E2B;
+      --vermilion-soft: rgba(200, 62, 43, 0.09);
+      --vermilion-bd: rgba(200, 62, 43, 0.38);
+
+      /* Semantic & restrained provider meter tones (high contrast on paper) */
+      --ok-fg: #1F5E3B;
+      --ok-bg: rgba(31, 94, 59, 0.08);
+      --ok-bd: rgba(31, 94, 59, 0.28);
+      --warn-fg: #85520E;
+      --warn-bg: rgba(133, 82, 14, 0.09);
+      --warn-bd: rgba(133, 82, 14, 0.32);
+
+      --bar-gpt: #263830;
+      --bar-claude: #5A4636;
+      --bar-gemini: #2B3B52;
+      --bar-active: var(--vermilion);
+
+      --btn-primary-bg: #1A1916;
+      --btn-primary-fg: #FAF7F0;
+      color-scheme: light;
+    }
+
+    /* Dark Mode: Casa Momo 启发 — 近黑橄榄 #0E1201 配暖奶油 #FFF0CA，朱红为动态点缀 */
+    :root[data-theme="olive"] {
+      --bg: #0E1201;
+      --surface: #151A07;
+      --surface-alt: #1C220B;
+      --ink: #FFF0CA;
+      --ink-2: #D4C8A3;
+      --ink-3: #968D6F;
+      --rule: #2D3417;
+      --rule-strong: #4D572B;
+      --track: #252B12;
+      --vermilion: #E55A42;
+      --vermilion-soft: rgba(229, 90, 66, 0.14);
+      --vermilion-bd: rgba(229, 90, 66, 0.45);
+
+      --ok-fg: #9DD6A8;
+      --ok-bg: rgba(157, 214, 168, 0.10);
+      --ok-bd: rgba(157, 214, 168, 0.28);
+      --warn-fg: #F0C975;
+      --warn-bg: rgba(240, 201, 117, 0.11);
+      --warn-bd: rgba(240, 201, 117, 0.30);
+
+      --bar-gpt: #B8D4B2;
+      --bar-claude: #E5C898;
+      --bar-gemini: #B2C6E0;
+      --bar-active: var(--vermilion);
+
+      --btn-primary-bg: #FFF0CA;
+      --btn-primary-fg: #0E1201;
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: var(--fs-sm);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Accessible Focus Ring */
+    :focus-visible {
+      outline: 2px solid var(--vermilion);
+      outline-offset: 2px;
+    }
+
+    ::selection {
+      background: var(--vermilion);
+      color: #FAF7F0;
+    }
+
+    /* Typography helpers */
+    .serif { font-family: var(--font-serif); }
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+    .hero-title {
+      font-family: var(--font-serif);
+      font-size: clamp(1.75rem, 2.6vw, 2.35rem);
+      font-weight: 600;
+      line-height: 1.18;
+      letter-spacing: -0.01em;
+      margin: 0;
+      color: var(--ink);
+    }
+    .prose-lead {
+      max-width: 660px;
+      font-size: var(--fs-sm);
+      line-height: 1.7;
+      color: var(--ink-2);
+      margin: 0;
+    }
+
+    /* Hairline architectural accent bar */
+    .atlas-topline {
+      height: 2px;
+      background: linear-gradient(90deg, var(--ink) 0%, var(--ink) 74%, var(--vermilion) 74%, var(--vermilion) 100%);
+    }
+
+    /* Page Frame */
+    .atlas-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 var(--sp-6);
+    }
+    @media (max-width: 640px) {
+      .atlas-container { padding: 0 var(--sp-4); }
+    }
+
+    /* Top Masthead Bar */
+    .masthead {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg);
+      border-bottom: 1px solid var(--rule);
+    }
+    .masthead-inner {
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-4);
+      padding-block: var(--sp-2);
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: baseline;
+      gap: var(--sp-3);
+      min-width: 0;
+    }
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-2);
+      font-family: var(--font-serif);
+      font-size: var(--fs-xl);
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--ink);
+      letter-spacing: 0.01em;
+    }
+    .brand-mark .vermilion-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--vermilion);
+      display: inline-block;
+      flex: none;
+    }
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+    @media (max-width: 780px) {
+      .brand-sub { display: none; }
+    }
+
+    /* Plate Navigation Tabs */
+    .plate-nav {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-1);
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      padding: 3px;
+      border-radius: 999px;
+    }
+    @media (max-width: 900px) {
+      .plate-nav { display: none; }
+    }
+    .plate-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-2);
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
+    }
+    .plate-tab:hover {
+      color: var(--ink);
+      background: var(--surface-alt);
+    }
+    .plate-tab[aria-selected="true"] {
+      background: var(--ink);
+      color: var(--surface);
+    }
+    .plate-tab .plate-no {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      opacity: 0.72;
+    }
+    .plate-tab[aria-selected="true"] .plate-no {
+      color: var(--vermilion);
+      opacity: 1;
+    }
+
+    .unread-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--vermilion);
+      display: inline-block;
+    }
+    .hidden { display: none !important; }
+
+    /* Header Right Controls */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+    }
+
+    /* Buttons (170ms micro-interaction, soft tactile rounded capsules) */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: var(--font-sans);
+      font-size: var(--fs-xs);
+      font-weight: 500;
+      line-height: 1.2;
+      padding: 8px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--rule-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform var(--dur-hover) var(--ease-out), opacity var(--dur-hover) var(--ease-out), background-color var(--dur-hover) var(--ease-out), border-color var(--dur-hover) var(--ease-out);
+    }
+    .btn:hover {
+      background: var(--surface-alt);
+      border-color: var(--ink);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.55; cursor: progress; }
+
+    .btn-primary {
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-fg);
+      border-color: var(--btn-primary-bg);
+    }
+    .btn-primary:hover {
+      background: var(--btn-primary-bg);
+      opacity: 0.88;
+      border-color: var(--btn-primary-bg);
+    }
+
+    .btn-vermilion {
+      background: var(--vermilion-soft);
+      color: var(--vermilion);
+      border-color: var(--vermilion-bd);
+    }
+    .btn-vermilion:hover {
+      background: var(--vermilion);
+      color: #FAF7F0;
+      border-color: var(--vermilion);
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    .grid-3 .btn-sm {
+      border-radius: 9px;
+      padding: 6px 8px;
+    }
+
+    .mobile-menu-trigger {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      .mobile-menu-trigger { display: inline-flex; }
+      .desktop-only { display: none !important; }
+    }
+
+    /* Native Popover Mobile Menu (from video note #2) */
+    #mobile-nav-popover {
+      margin: 72px 16px auto auto;
+      padding: var(--sp-4);
+      width: min(300px, calc(100vw - 32px));
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--rule-strong);
+      border-radius: 14px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+    }
+    #mobile-nav-popover::backdrop {
+      background: rgba(20, 18, 14, 0.35);
+    }
+    .popover-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+
+    /* Architectural Plate Sheet & Section Header */
+    .main-stage {
+      padding: var(--sp-8) 0 var(--sp-8);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-6);
+      view-transition-name: plate-stage;
+    }
+
+    .plate-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--sp-4);
+      padding-bottom: var(--sp-4);
+      border-bottom: 1px solid var(--ink);
+    }
+    .plate-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-3);
+      margin-bottom: var(--sp-2);
+    }
+    .plate-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: var(--vermilion);
+    }
+
+    /* KPI Strip: Hairline Architectural 4-Column Ledger (content-driven flex wrap) */
+    .kpi-ledger {
+      display: flex;
+      flex-wrap: wrap;
+      border-top: 1px solid var(--rule);
+      border-left: 1px solid var(--rule);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .kpi-cell {
+      flex: 1 1 240px;
+      min-inline-size: 0;
+      padding: var(--sp-4) var(--sp-6);
+      border-right: 1px solid var(--rule);
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--sp-3);
+      position: relative;
+    }
+    .kpi-cell.focal {
+      background: var(--vermilion-soft);
+      border-bottom-color: var(--vermilion-bd);
+    }
+    .kpi-cell.focal::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: var(--vermilion);
+    }
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+    }
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: var(--fs-2xl);
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .kpi-value-focal {
+      font-family: var(--font-serif);
+      font-size: 1.85rem;
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--vermilion);
+    }
+    .kpi-sub {
+      font-size: var(--fs-xs);
+      color: var(--ink-3);
+    }
+
+    /* Status Pill Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      border: 1px solid var(--rule-strong);
+      color: var(--ink-2);
+      background: var(--surface-alt);
+      white-space: nowrap;
+    }
+    .badge-ok { color: var(--ok-fg); background: var(--ok-bg); border-color: var(--ok-bd); }
+    .badge-warn { color: var(--warn-fg); background: var(--warn-bg); border-color: var(--warn-bd); }
+    .badge-err, .badge-active { color: var(--vermilion); background: var(--vermilion-soft); border-color: var(--vermilion-bd); }
+
+    /* Content-driven wrapping provider cards (from video note #1: NO media query needed!) */
+    .provider-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-4);
+      align-items: stretch;
+    }
+    .provider-card {
+      flex: 1 1 320px;
+      min-inline-size: 0;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      padding: var(--sp-6);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--sp-4);
+      position: relative;
+      transition: border-color var(--dur-hover) var(--ease-out);
+    }
+    .provider-card:hover {
+      border-color: var(--rule-strong);
+    }
+    .provider-card.is-recommended {
+      border-color: var(--vermilion-bd);
+    }
+    .provider-card.is-recommended::before {
+      content: "ACTIVE PRIMARY";
+      position: absolute;
+      top: -1px;
+      right: var(--sp-4);
+      padding: 2px 10px;
+      border-radius: 0 0 8px 8px;
+      background: var(--vermilion);
+      color: #FAF7F0;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+    }
+
+    /* Architectural Ruler Meter Track */
+    .meter-track {
+      position: relative;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--track);
+      overflow: hidden;
+    }
+    .meter-track::after {
+      /* Subtle drafting-ruler quarter ticks */
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(90deg, transparent 24.7%, var(--bg) 24.7%, var(--bg) 25.3%, transparent 25.3%,
+        transparent 49.7%, var(--bg) 49.7%, var(--bg) 50.3%, transparent 50.3%,
+        transparent 74.7%, var(--bg) 74.7%, var(--bg) 75.3%, transparent 75.3%);
+      opacity: 0.65;
+    }
+    .meter-fill {
+      height: 100%;
+      transition: width 260ms var(--ease-out);
+    }
+
+    /* Two-column flexible editorial splits (content-driven wrap) */
+    .atlas-split {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-4);
+      align-items: stretch;
+    }
+    .atlas-panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      padding: var(--sp-6);
+      min-inline-size: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--sp-4);
+    }
+    .split-main { flex: 1.35 1 460px; }
+    .split-side { flex: 1 1 340px; }
+    .split-half { flex: 1 1 400px; }
+
+    /* Segmented Toggle */
+    .seg-control {
+      display: inline-flex;
+      border: 1px solid var(--rule-strong);
+      border-radius: 999px;
+      background: var(--surface-alt);
+      padding: 3px;
+    }
+    .seg-control button {
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-2);
+      font-size: var(--fs-xs);
+      font-family: var(--font-sans);
+      padding: 5px 13px;
+      cursor: pointer;
+      transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
+    }
+    .seg-control button.on {
+      background: var(--ink);
+      color: var(--surface);
+    }
+
+    /* Form Controls with modern CSS (:user-invalid + field-sizing: content) */
+    .atlas-input, .atlas-select, .atlas-textarea {
+      width: 100%;
+      font-family: var(--font-sans);
+      font-size: var(--fs-xs);
+      color: var(--ink);
+      background: var(--bg);
+      border: 1px solid var(--rule-strong);
+      border-radius: 10px;
+      padding: 8px 12px;
+      transition: border-color var(--dur-hover) var(--ease-out);
+    }
+    .atlas-input:focus, .atlas-select:focus, .atlas-textarea:focus {
+      outline: none;
+      border-color: var(--vermilion);
+    }
+    .atlas-input:user-invalid {
+      border-color: var(--vermilion);
+      background: var(--vermilion-soft);
+    }
+    .atlas-textarea {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      field-sizing: content;
+      min-height: 4lh;
+      max-height: 11lh;
+      resize: vertical;
+    }
+    .field-hint {
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-top: 4px;
+    }
+
+    /* Chart Fixed Container (h-72 = 288px) */
+    .chart-box {
+      position: relative;
+      height: 288px;
+      width: 100%;
+    }
+
+    /* Gemini 00:00 PT Instrument Box */
+    .pt-instrument {
+      border: 1px solid var(--rule-strong);
+      border-left: 3px solid var(--vermilion);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      padding: var(--sp-4);
+    }
+
+    /* Alerts & Crawler Source Rows */
+    .feed-scroll {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+      max-height: 240px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .alert-item {
+      padding: var(--sp-3);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+    .alert-item.is-diff {
+      border-color: var(--vermilion-bd);
+      background: var(--vermilion-soft);
+    }
+
+    .source-row {
+      padding: var(--sp-4) 0;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--sp-3);
+    }
+    .source-row:last-child { border-bottom: 0; }
+    .source-row.is-paused { opacity: 0.48; }
+
+    /* Quick Reference Table */
+    .atlas-table-wrap { overflow-x: auto; }
+    .atlas-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--fs-xs);
+      text-align: left;
+    }
+    .atlas-table th {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: var(--ink-3);
+      padding: 10px 12px 10px 0;
+      border-bottom: 1px solid var(--ink);
+      white-space: nowrap;
+    }
+    .atlas-table td {
+      padding: 14px 12px 14px 0;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+      color: var(--ink-2);
+      line-height: 1.65;
+    }
+    .atlas-table a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-decoration-color: var(--rule-strong);
+      text-underline-offset: 3px;
+    }
+    .atlas-table a:hover {
+      color: var(--vermilion);
+      text-decoration-color: var(--vermilion);
+    }
+
+    /* Keyword Chips */
+    .kw-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--rule-strong);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink);
+    }
+    .kw-chip button {
+      border: 0;
+      background: transparent;
+      color: var(--ink-3);
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .kw-chip button:hover { color: var(--vermilion); }
+
+    /* Code Preview Block */
+    .code-plate {
+      margin: 0;
+      padding: var(--sp-4);
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--ink-2);
+      overflow-x: auto;
+      max-height: 380px;
+    }
+
+    /* Canvas 2D Motion Study Plates (Atlas of Web Motion) */
+    .motion-atlas-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-4);
+      align-items: stretch;
+    }
+    .motion-plate {
+      flex: 1 1 320px;
+      min-inline-size: 0;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      padding: var(--sp-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+    }
+    .motion-canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 176px;
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .motion-canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .motion-formula {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--vermilion);
+      background: var(--vermilion-soft);
+      border: 1px solid var(--vermilion-bd);
+      border-radius: 999px;
+      padding: 2px 9px;
+      white-space: nowrap;
+    }
+    .tweak-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--sp-4);
+      padding: var(--sp-3) var(--sp-4);
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 14px;
+      font-size: 11px;
+    }
+    .tweak-param {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 180px;
+      min-inline-size: 0;
+    }
+    .tweak-param label {
+      font-family: var(--font-mono);
+      color: var(--ink-3);
+      white-space: nowrap;
+    }
+    .tweak-param input[type="range"] {
+      flex: 1;
+      min-width: 64px;
+    }
+    .tweak-param .val {
+      font-family: var(--font-mono);
+      color: var(--vermilion);
+      min-width: 44px;
+      text-align: right;
+    }
+    .gear-preview-box {
+      position: relative;
+      width: 100%;
+      height: 156px;
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .gear-preview-box canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Native <dialog> Calibration Modal (from video note #2 + Tweakpane Plate 15 inspiration) */
+    dialog#calibration-dialog {
+      width: min(460px, calc(100vw - 32px));
+      padding: 0;
+      border: 1px solid var(--rule-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.24);
+    }
+    dialog#calibration-dialog::backdrop {
+      background: rgba(14, 18, 1, 0.48);
+      backdrop-filter: blur(2px);
+    }
+    .dialog-head {
+      padding: var(--sp-4) var(--sp-6);
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-3);
+    }
+    .dialog-body {
+      padding: var(--sp-6);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-4);
+    }
+    .dialog-foot {
+      padding: var(--sp-4) var(--sp-6);
+      border-top: 1px solid var(--rule);
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--sp-2);
+      background: var(--surface-alt);
+    }
+
+    input[type="range"].atlas-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--track);
+      outline: none;
+    }
+    input[type="range"].atlas-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--vermilion);
+      border: 2px solid var(--surface);
+      cursor: pointer;
+    }
+
+    /* Native View Transition Animations (from video note #3) */
+    ::view-transition-old(plate-stage),
+    ::view-transition-new(plate-stage) {
+      animation-duration: 240ms;
+      animation-timing-function: var(--ease-out);
+    }
+
+    /* Footer */
+    .atlas-footer {
+      border-top: 1px solid var(--rule);
+      padding: var(--sp-4) 0 var(--sp-6);
+      margin-top: var(--sp-4);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      font-size: var(--fs-xs);
+      color: var(--ink-3);
+    }
+
+    /* Toast */
+    #toast-container {
+      position: fixed;
+      right: var(--sp-4);
+      bottom: var(--sp-4);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+      pointer-events: none;
+    }
+    .toast-card {
+      pointer-events: auto;
+      max-width: 360px;
+      padding: 10px 14px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--rule-strong);
+      border-left: 3px solid var(--vermilion);
+      border-radius: 10px;
+      font-size: var(--fs-xs);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+      transition: opacity var(--dur-hover) var(--ease-out), transform var(--dur-hover) var(--ease-out);
+    }
+
+    /* Utility layout helpers */
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+    .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+    .stack-2 { display: flex; flex-direction: column; gap: var(--sp-2); }
+    .stack-3 { display: flex; flex-direction: column; gap: var(--sp-3); }
+    .stack-4 { display: flex; flex-direction: column; gap: var(--sp-4); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+
+    /* Respect prefers-reduced-motion strictly (notes #1 & #3) */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="atlas-topline"></div>
+
+  <div id="vibequota-app">
+    <!-- ===================== MASTHEAD ===================== -->
+    <header class="masthead">
+      <div class="atlas-container masthead-inner">
+        <div class="brand-lockup">
+          <span class="brand-mark">
+            <span class="vermilion-dot" aria-hidden="true"></span>
+            VibeQuota
+          </span>
+          <span class="brand-sub">ATLAS OF AGENT QUOTAS / SERIES 01</span>
+        </div>
+
+        <!-- Desktop Plate Navigation -->
+        <nav class="plate-nav" role="tablist" aria-label="图谱分栏导航">
+          <button data-tab="overview" role="tab" aria-selected="true" class="plate-tab">
+            <span class="plate-no">01</span>
+            <span>额度看板</span>
+          </button>
+          <button data-tab="crawler" role="tab" aria-selected="false" class="plate-tab">
+            <span class="plate-no">02</span>
+            <span>官方重置爬虫</span>
+            <span id="nav-unread-dot" class="unread-dot hidden" aria-label="有未读变动告警"></span>
+          </button>
+          <button data-tab="sync" role="tab" aria-selected="false" class="plate-tab">
+            <span class="plate-no">03</span>
+            <span>爬虫脚本与同步</span>
+          </button>
+        </nav>
+
+        <!-- Actions -->
+        <div class="header-actions">
+          <button id="header-sync-pill" class="btn btn-sm desktop-only" title="查看自动校准桥接状态">
+            <span id="header-sync-dot" class="unread-dot" style="background: var(--ink-3);"></span>
+            <span id="header-sync-label">本地手动模式</span>
+          </button>
+
+          <button id="btn-motion-toggle" class="btn btn-sm" title="暂停/恢复 Canvas 数据动效（静帧仍可读）" aria-pressed="true">
+            <i id="motion-icon" data-lucide="activity" style="width:14px;height:14px;color:var(--vermilion);"></i>
+            <span id="motion-label" class="desktop-only">动效开启</span>
+          </button>
+
+          <button id="btn-theme-toggle" class="btn btn-sm" title="切换米白图纸 / 近黑橄榄暗色模式" aria-label="切换配色主题">
+            <i id="theme-icon" data-lucide="moon" style="width:14px;height:14px;"></i>
+            <span id="theme-label" class="desktop-only">橄榄暗色</span>
+          </button>
+
+          <button id="btn-quick-sync" class="btn btn-primary btn-sm desktop-only">
+            <i data-lucide="refresh-cw" style="width:13px;height:13px;"></i>
+            <span>立即巡检</span>
+          </button>
+
+          <!-- Native Popover Trigger for Mobile -->
+          <button popovertarget="mobile-nav-popover" class="btn btn-sm mobile-menu-trigger" aria-label="打开导航菜单">
+            <i data-lucide="menu" style="width:15px;height:15px;"></i>
+            <span>目录</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Native HTML Popover Menu (no manual outside-click/Escape JS required) -->
+    <div id="mobile-nav-popover" popover>
+      <div class="row-between" style="margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--rule);">
+        <span class="kicker">INDEX / 导航目录</span>
+        <button popovertarget="mobile-nav-popover" popovertargetaction="hide" class="btn btn-sm" aria-label="关闭目录">关闭</button>
+      </div>
+      <div class="popover-nav-list">
+        <button data-tab="overview" popovertarget="mobile-nav-popover" popovertargetaction="hide" class="btn" style="justify-content: space-between;">
+          <span>01 · 额度看板</span><span class="kicker">Overview</span>
+        </button>
+        <button data-tab="crawler" popovertarget="mobile-nav-popover" popovertargetaction="hide" class="btn" style="justify-content: space-between;">
+          <span>02 · 官方重置爬虫 <span id="nav-unread-dot-mobile" class="unread-dot hidden"></span></span><span class="kicker">Crawler</span>
+        </button>
+        <button data-tab="sync" popovertarget="mobile-nav-popover" popovertargetaction="hide" class="btn" style="justify-content: space-between;">
+          <span>03 · 爬虫脚本与同步</span><span class="kicker">Deploy</span>
+        </button>
+        <div class="row-between" style="margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--rule);">
+          <span class="mono" style="font-size: 11px; color: var(--ink-3);" id="mobile-sync-label">本地手动模式</span>
+          <button id="btn-mobile-sync" popovertarget="mobile-nav-popover" popovertargetaction="hide" class="btn btn-primary btn-sm">立即巡检</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== MAIN STAGE ===================== -->
+    <main class="atlas-container main-stage">
+      <!-- ===================== PLATE 01: OVERVIEW ===================== -->
+      <section id="view-overview" class="stack-4" style="gap: 24px;">
+        <div class="plate-header">
+          <div>
+            <div class="plate-meta">
+              <span class="plate-tag">PLATE 01 / OVERVIEW</span>
+              <span class="kicker">GPT · CLAUDE · GEMINI QUOTA LEDGER</span>
+            </div>
+            <h1 class="hero-title">多 Agent 实时额度图谱</h1>
+          </div>
+          <p class="prose-lead">
+            统一观测三家 5 小时滑动窗口、周期总额度与 Gemini API 太平洋午夜清零倒计时；朱红仅标记当前推荐主力与实时变动。
+          </p>
+        </div>
+
+        <!-- Top 4 KPI Ledger -->
+        <div class="kpi-ledger">
+          <!-- KPI 1: Average 5h Remaining -->
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kicker">01 · 5H AVG HEADROOM</span>
+              <span id="kpi-health-badge" class="badge badge-ok">充裕</span>
+            </div>
+            <div>
+              <div id="kpi-avg-short" class="kpi-value">--%</div>
+              <div id="kpi-avg-sub" class="kpi-sub">三家 5h 窗口平均余量</div>
+            </div>
+            <div class="meter-track">
+              <div id="kpi-avg-bar" class="meter-fill" style="width: 0%; background: var(--ink);"></div>
+            </div>
+          </div>
+
+          <!-- KPI 2: Focal KPI Card - Recommended Primary Agent (Vermilion Marked) -->
+          <div class="kpi-cell focal">
+            <div class="kpi-head">
+              <span class="kicker" style="color: var(--vermilion);">02 · RECOMMENDED PRIMARY</span>
+              <span class="badge badge-active">当前主力</span>
+            </div>
+            <div>
+              <div id="kpi-best-name" class="kpi-value-focal">--</div>
+              <div id="kpi-best-reason" class="kpi-sub mono" style="margin-top: 4px;">有效余量计算中...</div>
+            </div>
+          </div>
+
+          <!-- KPI 3: Nearest Window Refresh -->
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kicker">03 · NEXT WINDOW REFRESH</span>
+              <i data-lucide="timer" style="width:14px;height:14px;color:var(--ink-3);"></i>
+            </div>
+            <div>
+              <div id="kpi-next-countdown" class="kpi-value">--:--:--</div>
+              <div id="kpi-next-provider" class="kpi-sub">最近一次窗口刷新倒计时</div>
+            </div>
+          </div>
+
+          <!-- KPI 4: Crawler Status -->
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kicker">04 · RESET CRAWLER</span>
+              <span id="kpi-crawler-pill" class="badge badge-ok">在线</span>
+            </div>
+            <div>
+              <div id="kpi-crawler-summary" style="font-size: 18px; font-weight: 600; line-height: 1.25;">4 个官方源正常</div>
+              <div id="kpi-crawler-time" class="kpi-sub mono" style="margin-top: 4px;">上次巡检: 尚未执行</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Three Independent Provider Quota Cards (Content-driven flex-wrap) -->
+        <div id="provider-cards-grid" class="provider-grid"></div>
+
+        <!-- Data-Driven Motion Atlas Plates (from agent-shared-memory/创意/网页动效图谱.md) -->
+        <div class="stack-3">
+          <!-- Tweakpane-style Live Motion Parameter Strip -->
+          <div class="tweak-strip" aria-label="动效参数实时控制台">
+            <span class="kicker" style="color: var(--ink); font-weight: 600;">MOTION PARAMETERS / 实时参数映射</span>
+            <div class="tweak-param">
+              <label for="param-ease-dur">S-CURVE</label>
+              <input id="param-ease-dur" type="range" min="200" max="1400" step="50" value="650" class="atlas-range" />
+              <span id="param-ease-dur-val" class="val">650ms</span>
+            </div>
+            <div class="tweak-param">
+              <label for="param-pin-dt">PIN Δt</label>
+              <input id="param-pin-dt" type="range" min="15" max="120" step="5" value="45" class="atlas-range" />
+              <span id="param-pin-dt-val" class="val">45ms</span>
+            </div>
+            <div class="tweak-param">
+              <label for="param-field-spd">FIELD v</label>
+              <input id="param-field-spd" type="range" min="0.4" max="2.6" step="0.1" value="1.1" class="atlas-range" />
+              <span id="param-field-spd-val" class="val">1.1x</span>
+            </div>
+            <button id="btn-trigger-ripple" class="btn btn-vermilion btn-sm">发射余量波峰</button>
+          </div>
+
+          <div class="motion-atlas-grid">
+            <!-- PLATE 01 · EASING CAM (s = ease(t)) -->
+            <div class="motion-plate">
+              <div class="row-between">
+                <div>
+                  <div class="kicker">PLATE 01 · EASING CAM</div>
+                  <div style="font-size: 13px; font-weight: 600; margin-top: 2px;">三家 5h 窗口时间线接力</div>
+                </div>
+                <span class="motion-formula">s = ease(t)</span>
+              </div>
+              <div class="motion-canvas-wrap">
+                <canvas id="canvas-easing-cam" aria-label="三家窗口立方缓动曲线图解"></canvas>
+              </div>
+              <div class="row-between" style="font-size: 11px; color: var(--ink-3);">
+                <span>映射：缓动取样 → 三段滑块位移</span>
+                <span class="mono" id="cam-status-note">S-CURVE · OUT · IN</span>
+              </div>
+            </div>
+
+            <!-- PLATE 02 · PIN FIELD (delay = distance × Δt) -->
+            <div class="motion-plate">
+              <div class="row-between">
+                <div>
+                  <div class="kicker">PLATE 02 · PIN FIELD</div>
+                  <div style="font-size: 13px; font-weight: 600; margin-top: 2px;">三家余量等轴测针阵</div>
+                </div>
+                <span class="motion-formula">delay = d × Δt</span>
+              </div>
+              <div class="motion-canvas-wrap" style="cursor: crosshair;" title="点击针阵任意位置发射波峰">
+                <canvas id="canvas-pin-field" aria-label="等轴测余量针阵与波峰传播图解"></canvas>
+              </div>
+              <div class="row-between" style="font-size: 11px; color: var(--ink-3);">
+                <span>映射：余量高度 + 距离 → 波峰延迟</span>
+                <span class="mono" id="pin-status-note">点击画布 / 消耗触发传播</span>
+              </div>
+            </div>
+
+            <!-- PLATE 08 · FIELD PLOTTER (v = field(x, y)) -->
+            <div class="motion-plate">
+              <div class="row-between">
+                <div>
+                  <div class="kicker">PLATE 08 · FIELD PLOTTER</div>
+                  <div style="font-size: 13px; font-weight: 600; margin-top: 2px;">额度压力与重置监控流场</div>
+                </div>
+                <span class="motion-formula">v = field(x, y)</span>
+              </div>
+              <div class="motion-canvas-wrap">
+                <canvas id="canvas-field-plotter" aria-label="噪声流场笔尖轨迹图解"></canvas>
+              </div>
+              <div class="row-between" style="font-size: 11px; color: var(--ink-3);">
+                <span>映射：余量紧张度与 Diff → 轨迹卷曲</span>
+                <span class="mono" id="field-status-note">LAMINAR · 稳态</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Two-Column Section: Chart + Gemini 00:00 PT & Alerts -->
+        <div class="atlas-split">
+          <!-- Left: Laboratory Test-Tube Liquid Pouring Bar Chart -->
+          <div class="atlas-panel split-main">
+            <div class="row-between" style="flex-wrap: wrap;">
+              <div>
+                <div class="kicker">FIGURE 01 · GRADUATED TEST-TUBE CHAMBERS</div>
+                <h2 style="margin: 4px 0 0; font-size: 16px; font-weight: 600;">三家平台窗口与周期额度对照</h2>
+              </div>
+              <div class="row-wrap" style="gap: 8px;">
+                <button id="btn-replay-pour" class="btn btn-sm" title="重新演示注水倾倒动画">
+                  <i data-lucide="droplets" style="width:13px;height:13px;color:var(--vermilion);"></i>
+                  <span>重演倾倒</span>
+                </button>
+                <div class="seg-control" role="group" aria-label="图表模式切换">
+                  <button id="chart-mode-remain" class="on">剩余比例</button>
+                  <button id="chart-mode-used">已用比例</button>
+                </div>
+              </div>
+            </div>
+            <div class="chart-box" style="height: 312px;">
+              <canvas id="quota-chart" aria-label="三家平台额度试管液柱对比图"></canvas>
+            </div>
+          </div>
+
+          <!-- Right: Gemini 00:00 PT Countdown + Official Reset Alert Feed -->
+          <div class="atlas-panel split-side">
+            <div class="pt-instrument">
+              <div class="row-between">
+                <span class="kicker" style="color: var(--ink);">GEMINI API · 00:00 PT MIDNIGHT</span>
+                <span id="pt-tz-badge" class="badge badge-active">PT</span>
+              </div>
+              <div class="row-between" style="align-items: baseline; margin-top: 8px; flex-wrap: wrap;">
+                <div id="gemini-pt-countdown" class="mono" style="font-size: 26px; font-weight: 600; color: var(--vermilion); line-height: 1.15;">--:--:--</div>
+                <div id="gemini-pt-clock" class="mono" style="font-size: 12px; color: var(--ink-3);">太平洋时间 --:--</div>
+              </div>
+              <p style="margin: 8px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.6;">
+                AI Studio 每日请求额度 (RPD) 于太平洋时间午夜自动清零；Gemini Apps 则每 5 小时刷新直至周上限。
+              </p>
+            </div>
+
+            <div class="stack-2" style="flex: 1;">
+              <div class="row-between">
+                <span class="kicker">OFFICIAL RESET DISPATCHES / 官方快报流</span>
+                <button id="btn-goto-crawler" class="btn btn-sm">控制台 →</button>
+              </div>
+              <div id="overview-alert-feed" class="feed-scroll"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== PLATE 02: CRAWLER CONSOLE ===================== -->
+      <section id="view-crawler" class="hidden stack-4" style="gap: 24px;">
+        <div class="plate-header">
+          <div>
+            <div class="plate-meta">
+              <span class="plate-tag">PLATE 02 / RESET MONITOR</span>
+              <span class="kicker">SHA-256 FINGERPRINT &amp; WEBHOOK DISPATCH</span>
+            </div>
+            <h1 class="hero-title">官方重置爬虫控制台</h1>
+          </div>
+          <div class="row-wrap">
+            <button id="btn-run-crawl" class="btn btn-primary">
+              <i data-lucide="radar" style="width:14px;height:14px;"></i>
+              <span>立即执行巡检</span>
+            </button>
+            <button id="btn-simulate-reset" class="btn btn-vermilion">
+              <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
+              <span>模拟官方重置公告</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="atlas-split">
+          <!-- Left: Config Panel -->
+          <div class="atlas-panel split-main">
+            <div class="stack-4">
+              <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+                <div style="flex: 1 1 160px;">
+                  <label for="cfg-interval" class="kicker" style="display:block; margin-bottom: 6px;">定时巡检周期</label>
+                  <select id="cfg-interval" class="atlas-select">
+                    <option value="5">每 5 分钟</option>
+                    <option value="15">每 15 分钟 (推荐)</option>
+                    <option value="30">每 30 分钟</option>
+                    <option value="60">每 60 分钟</option>
+                  </select>
+                </div>
+                <div style="flex: 2 1 280px;">
+                  <label for="cfg-webhook" class="kicker" style="display:block; margin-bottom: 6px;">Webhook 告警地址</label>
+                  <div style="display: flex; gap: 8px;">
+                    <input id="cfg-webhook" type="url" aria-describedby="webhook-help" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." class="atlas-input" />
+                    <button id="btn-test-webhook" class="btn" style="white-space: nowrap;">测试推送</button>
+                  </div>
+                  <div id="webhook-help" class="field-hint">支持飞书、钉钉、Discord、Slack 与通用 JSON Webhook（输入非法 URL 失焦后标红）。</div>
+                </div>
+              </div>
+
+              <div style="padding-top: 12px; border-top: 1px solid var(--rule);">
+                <div class="row-between" style="margin-bottom: 8px;">
+                  <span class="kicker">SENSITIVE KEYWORDS / 敏感关键词标签</span>
+                  <span style="font-size: 11px; color: var(--ink-3);">命中后以朱红标出</span>
+                </div>
+                <div id="keyword-tags" class="row-wrap" style="margin-bottom: 10px;"></div>
+                <div style="display: flex; gap: 8px;">
+                  <input id="input-new-keyword" type="text" placeholder="输入新关键词并回车，如: instant reset / 额度恢复" class="atlas-input" />
+                  <button id="btn-add-keyword" class="btn" style="white-space: nowrap;">添加标签</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Alerts & Diff Log -->
+          <div class="atlas-panel split-side">
+            <div class="row-between">
+              <div>
+                <div class="kicker">DIFF LOG / 变更指纹记录</div>
+                <h3 style="margin: 2px 0 0; font-size: 14px; font-weight: 600;">告警与哈希对照</h3>
+              </div>
+              <button id="btn-clear-alerts" class="btn btn-sm">标记已读</button>
+            </div>
+            <div id="crawler-alerts-list" class="feed-scroll" style="flex: 1;"></div>
+          </div>
+        </div>
+
+        <!-- Monitored Sources List -->
+        <div class="atlas-panel">
+          <div class="row-between" style="flex-wrap: wrap;">
+            <div>
+              <div class="kicker">MONITORED ENDPOINTS / 官方监测源</div>
+              <h3 style="margin: 2px 0 0; font-size: 15px; font-weight: 600;">勾选启用或暂停官方说明页监控</h3>
+            </div>
+            <span id="crawler-active-count" class="badge">已启用 4 / 6</span>
+          </div>
+          <div id="crawler-targets-list"></div>
+        </div>
+
+        <!-- Official Reset Mechanism Reference Table -->
+        <div class="atlas-panel">
+          <div>
+            <div class="kicker">REFERENCE TABLE / 官方规则速查</div>
+            <h3 style="margin: 2px 0 0; font-size: 15px; font-weight: 600;">三家官方额度窗口与特殊重置机制对比表</h3>
+          </div>
+          <div class="atlas-table-wrap">
+            <table class="atlas-table">
+              <thead>
+                <tr>
+                  <th>厂商 / Agent</th>
+                  <th>常规刷新窗口与套餐差异</th>
+                  <th>官方特殊重置机制</th>
+                  <th>官方入口 / CLI</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">OpenAI (GPT / Codex)</td>
+                  <td>Plus / Business Standard：5 小时 + 每周；Pro 100/200/500：每周；Go：每月</td>
+                  <td>
+                    1) <strong>预存重置 (Banked reset)</strong>：对应额度剩余 <span class="mono" style="color: var(--vermilion);">&lt;80%</span> 可手动兑换，自动兑换需 <span class="mono">&lt;=10%</span>；<br />
+                    2) <strong>自动全局重置 (Global reset)</strong>：官方活动福利直接发放；<br />
+                    3) <strong>付费即时重置</strong>：部分 Plus/Pro 桌面端可购，立即恢复 5h 与周额度。
+                  </td>
+                  <td style="white-space: nowrap;">
+                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">Codex CLI: /usage</div>
+                    <div class="stack-2" style="gap: 4px;">
+                      <a href="https://help.openai.com/zh-hans-cn/articles/20001498-how-resets-work-in-codex" target="_blank" rel="noopener">Codex 重置文档 ↗</a>
+                      <a href="https://help.openai.com/en/articles/20001507-paid-weekly-work-and-codex-rate-limit-resets" target="_blank" rel="noopener">付费重置说明 ↗</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">Anthropic (Claude / Code)</td>
+                  <td>Pro / Max：5 小时会话 + 每周（Web/Desktop/Code 共享）；Ultra：每周（已验证无 5h 限）；Max/Ultra 另有独立 Fable 周额度</td>
+                  <td>
+                    <strong>官方免费重置 (Limit resets)</strong>：含 Five-hour / Weekly / Fable reset，在 Web / Desktop / Mobile 的 <span class="mono">Settings &gt; Usage</span> 点击 <strong style="color: var(--vermilion);">Reset for free</strong>。
+                  </td>
+                  <td style="white-space: nowrap;">
+                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">Claude Code: /status</div>
+                    <div class="stack-2" style="gap: 4px;">
+                      <a href="https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-max-or-ultra-plan" target="_blank" rel="noopener">套餐限额说明 ↗</a>
+                      <a href="https://support.claude.com/en/articles/17007452-what-is-a-limit-reset" target="_blank" rel="noopener">Limit Reset 说明 ↗</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">Google (Gemini Apps / API)</td>
+                  <td>Gemini Apps：每 5 小时刷新直至周上限（Standard / AI Plus 2x / AI Pro 4x / AI Ultra 5x~20x）；Gemini API：RPM / TPM / RPD</td>
+                  <td>
+                    Gemini API 每日请求额度 (RPD) 于 <strong class="mono" style="color: var(--vermilion);">00:00 PT</strong>（太平洋时间午夜）自动清零；另含 10 分钟滑动消费速率限制。
+                  </td>
+                  <td style="white-space: nowrap;">
+                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">Settings &gt; Usage Limits</div>
+                    <div class="stack-2" style="gap: 4px;">
+                      <a href="https://support.google.com/gemini/answer/16275805?hl=en" target="_blank" rel="noopener">Gemini Apps 限额 ↗</a>
+                      <a href="https://aistudio.google.com/docs/rate-limits" target="_blank" rel="noopener">AI Studio API 限额 ↗</a>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== PLATE 03: DEPLOY & SYNC ===================== -->
+      <section id="view-sync" class="hidden stack-4" style="gap: 24px;">
+        <div class="plate-header">
+          <div>
+            <div class="plate-meta">
+              <span class="plate-tag">PLATE 03 / DEPLOY &amp; SYNC</span>
+              <span class="kicker">ZERO-PASSWORD CALIBRATION &amp; JSON IO</span>
+            </div>
+            <h1 class="hero-title">爬虫脚本与自动校准同步</h1>
+          </div>
+          <p class="prose-lead">
+            三套零密码侵入采集方案：Playwright 持久化后台同步服务、Chrome Manifest V3 插件桥接，以及可独立部署的官方重置爬虫。
+          </p>
+        </div>
+
+        <div class="atlas-split">
+          <!-- Bridge Status -->
+          <div class="atlas-panel split-half">
+            <div class="row-between">
+              <div>
+                <div class="kicker">LIVE BRIDGE / 自动校准监听</div>
+                <h2 style="margin: 2px 0 0; font-size: 15px; font-weight: 600;">VIBEQUOTA_LIVE_SYNC 桥接指示</h2>
+              </div>
+              <span id="sync-bridge-badge" class="badge">
+                <span id="sync-bridge-dot" class="unread-dot" style="background: var(--ink-3);"></span>
+                <span id="sync-bridge-text">等待桥接信号</span>
+              </span>
+            </div>
+
+            <div class="atlas-split" style="gap: 12px;">
+              <div style="flex: 1 1 180px; border: 1px solid var(--rule); padding: 12px; background: var(--bg);">
+                <div class="row-between">
+                  <strong style="font-size: 12px;">方案 A · Desktop 服务</strong>
+                  <span id="bridge-server-state" class="mono" style="font-size: 11px; color: var(--ink-3);">未连接</span>
+                </div>
+                <p style="margin: 6px 0 8px; font-size: 12px; color: var(--ink-2);">Playwright 持久化 <code class="mono">browser_profile/</code>，每 30 秒拉取 <code class="mono">/api/live-sync</code>。</p>
+                <div class="mono" style="font-size: 11px; padding: 6px 8px; background: var(--surface-alt); border: 1px solid var(--rule); overflow-x: auto;">
+                  python3 desktop_sync_server.py --login
+                </div>
+              </div>
+
+              <div style="flex: 1 1 180px; border: 1px solid var(--rule); padding: 12px; background: var(--bg);">
+                <div class="row-between">
+                  <strong style="font-size: 12px;">方案 B · Chrome MV3</strong>
+                  <span id="bridge-ext-state" class="mono" style="font-size: 11px; color: var(--ink-3);">未检测</span>
+                </div>
+                <p style="margin: 6px 0 8px; font-size: 12px; color: var(--ink-2);">加载 <code class="mono">chrome_extension/</code>，无后台进程自动采集并实时 postMessage 推送。</p>
+                <div class="mono" style="font-size: 11px; padding: 6px 8px; background: var(--surface-alt); border: 1px solid var(--rule);">
+                  上次同步: <span id="sync-last-time">暂无记录</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="row-wrap">
+              <button id="btn-pull-server-sync" class="btn btn-primary">
+                <i data-lucide="refresh-cw" style="width:13px;height:13px;"></i>
+                <span>立即拉取本地服务同步</span>
+              </button>
+              <button id="btn-simulate-postmessage" class="btn">
+                <i data-lucide="radio" style="width:13px;height:13px;"></i>
+                <span>测试 VIBEQUOTA_LIVE_SYNC 推送</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- JSON Import / Export -->
+          <div class="atlas-panel split-half">
+            <div>
+              <div class="kicker">IMPORT / EXPORT · SCHEMA COMPATIBLE</div>
+              <h2 style="margin: 2px 0 0; font-size: 15px; font-weight: 600;">JSON 导入导出与状态备份</h2>
+              <p style="margin: 4px 0 0; font-size: 12px; color: var(--ink-3);">自动识别 <code class="mono">crawler_status.json</code>、<code class="mono">vibequota_web_sync.json</code> 与看板完整备份</p>
+            </div>
+
+            <div class="row-wrap">
+              <label class="btn btn-primary">
+                <i data-lucide="upload" style="width:13px;height:13px;"></i>
+                <span>导入 JSON 文件</span>
+                <input id="input-import-file" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+              <button id="btn-export-backup" class="btn">
+                <i data-lucide="download" style="width:13px;height:13px;"></i>
+                <span>导出完整备份</span>
+              </button>
+              <button id="btn-reset-demo" class="btn">
+                <i data-lucide="rotate-ccw" style="width:13px;height:13px;"></i>
+                <span>恢复默认示例</span>
+              </button>
+            </div>
+
+            <div class="stack-2">
+              <textarea id="textarea-import-json" class="atlas-textarea" placeholder='直接粘贴 crawler_status.json 或 VIBEQUOTA_LIVE_SYNC JSON，输入框将随内容自动增高...'></textarea>
+              <div style="display: flex; justify-content: flex-end;">
+                <button id="btn-import-paste" class="btn btn-sm">解析并导入粘贴内容</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Built-in monitor_resets.py Preview / Copy / Download -->
+        <div class="atlas-panel">
+          <div class="row-between" style="flex-wrap: wrap;">
+            <div>
+              <div class="kicker">STANDALONE CRAWLER / 方案 C</div>
+              <h3 style="margin: 2px 0 0; font-size: 15px; font-weight: 600;">独立官方重置爬虫源码 (<code class="mono">monitor_resets.py</code>)</h3>
+            </div>
+            <div class="row-wrap">
+              <button id="btn-copy-script" class="btn btn-sm">
+                <i data-lucide="copy" style="width:13px;height:13px;"></i>
+                <span>复制源码</span>
+              </button>
+              <button id="btn-download-script" class="btn btn-primary btn-sm">
+                <i data-lucide="download" style="width:13px;height:13px;"></i>
+                <span>下载 monitor_resets.py</span>
+              </button>
+            </div>
+          </div>
+          <pre id="script-preview-code" class="code-plate"></pre>
+        </div>
+      </section>
+
+      <!-- Architectural Colophon Footer -->
+      <footer class="atlas-footer">
+        <span>VibeQuota · 多 Agent 额度看板与官方重置监控</span>
+        <span class="mono">ATLAS EDITION · LOCAL-FIRST · ZERO-PASSWORD SYNC</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ===================== NATIVE <dialog> CALIBRATION MODAL ===================== -->
+  <dialog id="calibration-dialog" aria-labelledby="modal-title">
+    <form method="dialog" id="calibration-form">
+      <div class="dialog-head">
+        <div>
+          <div class="kicker">PARAMETER CALIBRATION / 参数调校</div>
+          <h3 id="modal-title" style="margin: 2px 0 0; font-size: 16px; font-weight: 600;">手动校准额度</h3>
+        </div>
+        <button type="submit" value="cancel" class="btn btn-sm" aria-label="关闭校准弹窗">关闭</button>
+      </div>
+
+      <div class="dialog-body">
+        <!-- PLATE 15 · PARAMETER GEAR (参数 → 实时齿轮机械反馈) -->
+        <div class="stack-2" style="gap: 6px;">
+          <div class="row-between">
+            <span class="kicker">PLATE 15 · PARAMETER GEAR</span>
+            <span class="motion-formula" id="gear-readout">Z=18 · ω=1.0 · φ=0°</span>
+          </div>
+          <div class="gear-preview-box">
+            <canvas id="canvas-param-gear" aria-label="参数齿轮实时反馈图解"></canvas>
+          </div>
+        </div>
+
+        <div id="modal-short-group" class="stack-2">
+          <div class="row-between">
+            <label for="modal-short-range" style="font-size: 12px; color: var(--ink-2);">5 小时滑动窗口剩余比例</label>
+            <span id="modal-short-val" class="mono" style="font-size: 13px; font-weight: 600; color: var(--vermilion);">0%</span>
+          </div>
+          <input id="modal-short-range" type="range" min="0" max="100" step="1" class="atlas-range" />
+          <div class="row-between" style="margin-top: 4px;">
+            <label for="modal-short-mins" style="font-size: 12px; color: var(--ink-3);">距离 5h 窗口刷新（分钟）</label>
+            <input id="modal-short-mins" type="number" min="1" max="300" class="atlas-input mono" style="width: 96px; text-align: right;" />
+          </div>
+        </div>
+
+        <div class="stack-2" style="padding-top: 12px; border-top: 1px solid var(--rule);">
+          <div class="row-between">
+            <label id="modal-weekly-label" for="modal-weekly-range" style="font-size: 12px; color: var(--ink-2);">每周总额度剩余比例</label>
+            <span id="modal-weekly-val" class="mono" style="font-size: 13px; font-weight: 600;">0%</span>
+          </div>
+          <input id="modal-weekly-range" type="range" min="0" max="100" step="1" class="atlas-range" />
+          <div class="row-between" style="margin-top: 4px;">
+            <label for="modal-weekly-hours" style="font-size: 12px; color: var(--ink-3);">距离周期重置（小时）</label>
+            <input id="modal-weekly-hours" type="number" min="1" max="744" class="atlas-input mono" style="width: 96px; text-align: right;" />
+          </div>
+        </div>
+
+        <div id="modal-banked-group" class="hidden" style="padding-top: 12px; border-top: 1px solid var(--rule);">
+          <label class="row-between" style="cursor: pointer; font-size: 12px; color: var(--ink-2);">
+            <span>账户当前拥有可用预存重置 (Banked reset)</span>
+            <input id="modal-banked-check" type="checkbox" style="accent-color: var(--vermilion);" />
+          </label>
+        </div>
+      </div>
+
+      <div class="dialog-foot">
+        <button type="submit" value="cancel" class="btn">取消</button>
+        <button type="submit" value="save" class="btn btn-primary">保存校准</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'vibequota_atlas_state_v1';
+
+      const PLAN_CATALOG = {
+        gpt: {
+          name: 'GPT / Codex',
+          vendor: 'OpenAI',
+          plateNo: 'A · 01',
+          cliCmd: '/usage',
+          cliLabel: 'Codex CLI: /usage',
+          barVar: 'var(--bar-gpt)',
+          resetBtnLabel: '兑换预存重置',
+          plans: {
+            plus: {
+              label: 'Plus',
+              hasShort: true,
+              periodLabel: '每周总额度',
+              desc: '5 小时滑动窗口 + 每周总额度；余量 <80% 可手动兑换预存重置。',
+            },
+            business: {
+              label: 'Business Standard',
+              hasShort: true,
+              periodLabel: '每周总额度',
+              desc: '5 小时滑动窗口 + 每周共享上限；支持预存重置与官方全局重置。',
+            },
+            pro100: {
+              label: 'Pro 100',
+              hasShort: false,
+              periodLabel: '每周总额度',
+              desc: 'Pro 档位免 5 小时短窗口限制，统一按每周总额度计费。',
+            },
+            pro200: {
+              label: 'Pro 200',
+              hasShort: false,
+              periodLabel: '每周总额度',
+              desc: 'Pro 200 免 5 小时短窗口限制，直接按每周总额度调度。',
+            },
+            pro500: {
+              label: 'Pro 500',
+              hasShort: false,
+              periodLabel: '每周总额度',
+              desc: '高吞吐 Pro 500 档位，仅受每周总额度约束。',
+            },
+            go: {
+              label: 'Go (月度)',
+              hasShort: false,
+              periodLabel: '每月总额度',
+              desc: '按月刷新总额度，无 5 小时滑动窗口。',
+            },
+          },
+        },
+        claude: {
+          name: 'Claude / Code',
+          vendor: 'Anthropic',
+          plateNo: 'B · 02',
+          cliCmd: '/status',
+          cliLabel: 'Claude Code: /status',
+          barVar: 'var(--bar-claude)',
+          resetBtnLabel: '使用免费重置',
+          plans: {
+            pro: {
+              label: 'Pro',
+              hasShort: true,
+              periodLabel: '每周总额度',
+              desc: '5 小时会话 + 每周共享（Web / Desktop / Code 互通）。',
+            },
+            max5x: {
+              label: 'Max 5x',
+              hasShort: true,
+              periodLabel: '每周 + Fable 周额度',
+              desc: '5 小时会话 + 5x 每周额度 + 独立 Fable 周额度，支持 Reset for free。',
+            },
+            max20x: {
+              label: 'Max 20x',
+              hasShort: true,
+              periodLabel: '每周 + Fable 周额度',
+              desc: '5 小时会话 + 20x 高配周额度 + 独立 Fable 周额度。',
+            },
+            ultra: {
+              label: 'Ultra',
+              hasShort: false,
+              periodLabel: '每周 + Fable 周额度',
+              desc: '已验证无 5 小时限制，按每周总额度与独立 Fable 周额度计费。',
+            },
+          },
+        },
+        gemini: {
+          name: 'Gemini / API',
+          vendor: 'Google',
+          plateNo: 'C · 03',
+          cliCmd: 'https://gemini.google.com/app',
+          cliLabel: 'Settings > Usage Limits',
+          barVar: 'var(--bar-gemini)',
+          resetBtnLabel: '手动刷新窗口',
+          plans: {
+            standard: {
+              label: 'Standard',
+              hasShort: true,
+              periodLabel: '每周上限',
+              desc: '每 5 小时刷新直至周上限；API RPD 于 00:00 PT 自动清零。',
+            },
+            ai_plus: {
+              label: 'AI Plus (2x)',
+              hasShort: true,
+              periodLabel: '每周上限 (2x)',
+              desc: '每 5 小时刷新直至 2x 周上限，兼顾轻量编码与长上下文。',
+            },
+            ai_pro: {
+              label: 'AI Pro (4x)',
+              hasShort: true,
+              periodLabel: '每周上限 (4x)',
+              desc: '每 5 小时刷新直至 4x 周上限，适合高频日常编程。',
+            },
+            ai_ultra: {
+              label: 'AI Ultra (5x~20x)',
+              hasShort: true,
+              periodLabel: '每周上限 (5x~20x)',
+              desc: '旗舰 5x~20x 额度池，每 5 小时刷新直至周上限。',
+            },
+            api: {
+              label: 'Gemini API (AI Studio)',
+              hasShort: false,
+              periodLabel: '每日 RPD 额度 (00:00 PT)',
+              desc: '按 RPM / TPM / RPD 计费，每日 RPD 于太平洋时间 00:00 PT 清零。',
+            },
+          },
+        },
+      };
+
+      const DEFAULT_CRAWLER_TARGETS = [
+        {
+          id: 'openai-codex-resets',
+          provider: 'GPT / Codex',
+          name: 'OpenAI Codex 重置说明 (中文)',
+          url: 'https://help.openai.com/zh-hans-cn/articles/20001498-how-resets-work-in-codex',
+          enabled: true,
+          http_status: 200,
+          hash: 'a7f3c91d4e0b2281',
+          previous_hash: '',
+          matched_keywords: ['全局重置', '预存重置'],
+          status: 'ok',
+          changed: false,
+          checked_at: null,
+        },
+        {
+          id: 'openai-paid-resets',
+          provider: 'GPT / Codex',
+          name: 'OpenAI 付费即时与每周重置说明',
+          url: 'https://help.openai.com/en/articles/20001507-paid-weekly-work-and-codex-rate-limit-resets',
+          enabled: true,
+          http_status: 200,
+          hash: '5b18e420c9a3f712',
+          previous_hash: '',
+          matched_keywords: ['banked reset', '5 hours'],
+          status: 'ok',
+          changed: false,
+          checked_at: null,
+        },
+        {
+          id: 'google-gemini-apps-limits',
+          provider: 'Gemini / API',
+          name: 'Google Gemini Apps 额度与限制',
+          url: 'https://support.google.com/gemini/answer/16275805?hl=en',
+          enabled: true,
+          http_status: 200,
+          hash: '8c4d21b90e7a65f3',
+          previous_hash: '',
+          matched_keywords: ['5 hours'],
+          status: 'ok',
+          changed: false,
+          checked_at: null,
+        },
+        {
+          id: 'google-gemini-api-limits',
+          provider: 'Gemini / API',
+          name: 'Google AI Studio Gemini API 速率限制',
+          url: 'https://aistudio.google.com/docs/rate-limits',
+          enabled: true,
+          http_status: 200,
+          hash: '3f90a62d1b8c4e17',
+          previous_hash: '',
+          matched_keywords: ['midnight Pacific'],
+          status: 'ok',
+          changed: false,
+          checked_at: null,
+        },
+        {
+          id: 'claude-code-plans',
+          provider: 'Claude / Code',
+          name: 'Claude Code Pro / Max / Ultra 额度说明',
+          url: 'https://support.claude.com/en/articles/11145838-use-claude-code-with-your-pro-max-or-ultra-plan',
+          enabled: false,
+          http_status: 200,
+          hash: 'd2e7084f91a5c309',
+          previous_hash: '',
+          matched_keywords: ['5 hours'],
+          status: 'ok',
+          changed: false,
+          checked_at: null,
+        },
+        {
+          id: 'claude-limit-reset',
+          provider: 'Claude / Code',
+          name: 'Claude 官方免费重置说明 (Limit Reset)',
+          url: 'https://support.claude.com/en/articles/17007452-what-is-a-limit-reset',
+          enabled: false,
+          http_status: 200,
+          hash: '9e5c1b3074df2a68',
+          previous_hash: '',
+          matched_keywords: ['Reset for free'],
+          status: 'ok',
+          changed: false,
+          checked_at: null,
+        },
+      ];
+
+      const EMBEDDED_MONITOR_SCRIPT = `#!/usr/bin/env python3
+"""VibeQuota 官方重置说明页独立爬虫 (monitor_resets.py)
+依赖: pip install requests beautifulsoup4
+用法: python3 monitor_resets.py --loop --interval 900 --webhook https://...
+"""
+import argparse, hashlib, json, os, re, time
+from datetime import datetime, timezone
+from pathlib import Path
+import requests
+from bs4 import BeautifulSoup
+
+DEFAULT_KEYWORDS = ["global reset", "全局重置", "banked reset", "预存重置", "midnight Pacific", "5 hours"]
+TARGETS = [
+    {"id": "openai-codex-resets", "provider": "GPT / Codex", "name": "OpenAI Codex 重置说明 (中文)", "url": "https://help.openai.com/zh-hans-cn/articles/20001498-how-resets-work-in-codex"},
+    {"id": "openai-paid-resets", "provider": "GPT / Codex", "name": "OpenAI 付费即时与每周重置说明", "url": "https://help.openai.com/en/articles/20001507-paid-weekly-work-and-codex-rate-limit-resets"},
+    {"id": "google-gemini-apps-limits", "provider": "Gemini / API", "name": "Google Gemini Apps 额度与限制", "url": "https://support.google.com/gemini/answer/16275805?hl=en"},
+    {"id": "google-gemini-api-limits", "provider": "Gemini / API", "name": "Google AI Studio Gemini API 速率限制", "url": "https://aistudio.google.com/docs/rate-limits"},
+]
+
+def clean_and_hash(html: str):
+    soup = BeautifulSoup(html, "html.parser")
+    for t in soup(["script", "style", "noscript", "svg"]):
+        t.decompose()
+    text = re.sub(r"\\s+", " ", soup.get_text(" ")).strip()
+    return text, hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+def run_once(output="crawler_status.json", webhook="", keywords=None):
+    kws = keywords or DEFAULT_KEYWORDS
+    out_path = Path(output)
+    prev = json.loads(out_path.read_text("utf-8")) if out_path.exists() else {"targets": [], "alerts": []}
+    prev_map = {t["id"]: t for t in prev.get("targets", [])}
+    now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    results, alerts = [], []
+    for t in TARGETS:
+        resp = requests.get(t["url"], timeout=20, headers={"User-Agent": "VibeQuotaBot/1.0"})
+        text, h = clean_and_hash(resp.text)
+        matched = [k for k in kws if k.lower() in text.lower()]
+        old_h = prev_map.get(t["id"], {}).get("hash", "")
+        changed = bool(old_h and old_h != h)
+        results.append({**t, "http_status": resp.status_code, "hash": h, "matched_keywords": matched, "status": "changed" if changed else "ok", "changed": changed, "checked_at": now})
+        if changed:
+            alerts.append({"provider": t["provider"], "name": t["name"], "url": t["url"], "previous_hash": old_h, "new_hash": h, "matched_keywords": matched, "detected_at": now})
+    payload = {"generated_at": now, "targets": results, "alerts": (alerts + prev.get("alerts", []))[:50]}
+    out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    if alerts and webhook:
+        requests.post(webhook, json={"text": f"[VibeQuota] 检测到 {len(alerts)} 处官方重置规则变动", "alerts": alerts}, timeout=12)
+    return payload
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--loop", action="store_true")
+    p.add_argument("--interval", type=int, default=900)
+    p.add_argument("--webhook", default=os.environ.get("VIBEQUOTA_WEBHOOK_URL", ""))
+    args = p.parse_args()
+    while True:
+        run_once(webhook=args.webhook)
+        if not args.loop:
+            break
+        time.sleep(max(60, args.interval))
+`;
+
+      function buildDefaultState() {
+        const now = Date.now();
+        return {
+          activeTab: 'overview',
+          chartMode: 'remain',
+          theme: 'atlas', // 'atlas' (米白纸色) | 'olive' (近黑橄榄 #0E1201 + 暖奶油 #FFF0CA)
+          motionEnabled: !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+          motionParams: {
+            easeDur: 650,
+            pinDt: 45,
+            fieldSpeed: 1.1,
+          },
+          unreadAlerts: 0,
+          syncMeta: {
+            source: 'manual',
+            lastSyncedAt: null,
+            serverConnected: false,
+            extensionConnected: false,
+          },
+          providers: {
+            gpt: {
+              plan: 'plus',
+              shortRemain: 63,
+              weeklyRemain: 59,
+              shortResetAt: now + 142 * 60 * 1000,
+              weeklyResetAt: now + 101 * 3600 * 1000,
+              bankedResetAvailable: true,
+              lastUpdatedAt: now,
+            },
+            claude: {
+              plan: 'max5x',
+              shortRemain: 82,
+              weeklyRemain: 71,
+              shortResetAt: now + 215 * 60 * 1000,
+              weeklyResetAt: now + 88 * 3600 * 1000,
+              freeResetAvailable: true,
+              lastUpdatedAt: now,
+            },
+            gemini: {
+              plan: 'ai_pro',
+              shortRemain: 91,
+              weeklyRemain: 84,
+              shortResetAt: now + 268 * 60 * 1000,
+              weeklyResetAt: now + 118 * 3600 * 1000,
+              lastUpdatedAt: now,
+            },
+          },
+          crawler: {
+            intervalMins: 15,
+            webhookUrl: '',
+            keywords: ['global reset', '全局重置', 'banked reset', '预存重置', 'midnight Pacific', '5 hours'],
+            lastCheckedAt: null,
+            targets: JSON.parse(JSON.stringify(DEFAULT_CRAWLER_TARGETS)),
+            alerts: [
+              {
+                id: 'init-welcome',
+                provider: 'VibeQuota',
+                name: '官方重置监控已就绪',
+                message: '默认监控 OpenAI Codex 与 Google Gemini 官方额度说明页；点击“立即巡检”或启动本地同步服务即可采集实时指纹。',
+                matched_keywords: ['全局重置', 'midnight Pacific'],
+                detected_at: new Date(now).toISOString(),
+              },
+            ],
+          },
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return buildDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = buildDefaultState();
+          return {
+            ...def,
+            ...parsed,
+            motionParams: { ...def.motionParams, ...(parsed.motionParams || {}) },
+            syncMeta: { ...def.syncMeta, ...(parsed.syncMeta || {}) },
+            providers: {
+              gpt: { ...def.providers.gpt, ...(parsed.providers?.gpt || {}) },
+              claude: { ...def.providers.claude, ...(parsed.providers?.claude || {}) },
+              gemini: { ...def.providers.gemini, ...(parsed.providers?.gemini || {}) },
+            },
+            crawler: {
+              ...def.crawler,
+              ...(parsed.crawler || {}),
+              targets: Array.isArray(parsed.crawler?.targets) && parsed.crawler.targets.length > 0
+                ? parsed.crawler.targets
+                : def.crawler.targets,
+              keywords: Array.isArray(parsed.crawler?.keywords)
+                ? parsed.crawler.keywords
+                : def.crawler.keywords,
+              alerts: Array.isArray(parsed.crawler?.alerts)
+                ? parsed.crawler.alerts
+                : def.crawler.alerts,
+            },
+          };
+        } catch (_err) {
+          return buildDefaultState();
+        }
+      }
+
+      let state = loadState();
+      let quotaChart = null;
+      let activeModalProvider = null;
+      let loadedScriptSource = EMBEDDED_MONITOR_SCRIPT;
+
+      // ===================== ATLAS DATA-DRIVEN MOTION ENGINE =====================
+      // Implements PLATE 01 (Easing Cam), PLATE 02 (Pin Field), PLATE 08 (Field Plotter), PLATE 15 (Parameter Gear)
+      const easeCubicInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const easeCubicOut = (t) => 1 - Math.pow(1 - t, 3);
+      const easeCubicIn = (t) => t * t * t;
+
+      const motionState = {
+        rafId: null,
+        lastTs: 0,
+        clock: 0,
+        gearAngle: 0,
+        ripples: [{ ox: 4, oy: 2.5, startMs: performance.now(), strength: 1.0 }],
+        tweens: {
+          gpt: { from: 63, to: 63, val: 63, startMs: 0 },
+          claude: { from: 82, to: 82, val: 82, startMs: 0 },
+          gemini: { from: 91, to: 91, val: 91, startMs: 0 },
+        },
+        particles: [],
+      };
+
+      function getAtlasPalette() {
+        const cs = getComputedStyle(document.documentElement);
+        return {
+          bg: cs.getPropertyValue('--bg').trim() || '#F5F1E8',
+          surface: cs.getPropertyValue('--surface').trim() || '#FAF7F0',
+          ink: cs.getPropertyValue('--ink').trim() || '#1A1916',
+          ink2: cs.getPropertyValue('--ink-2').trim() || '#4A4740',
+          ink3: cs.getPropertyValue('--ink-3').trim() || '#706B61',
+          rule: cs.getPropertyValue('--rule').trim() || '#D6CEBE',
+          vermilion: cs.getPropertyValue('--vermilion').trim() || '#C83E2B',
+        };
+      }
+
+      function prepHiDpiCanvas(canvas) {
+        if (!canvas) return null;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return null;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.round(rect.width * dpr);
+        const h = Math.round(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w: rect.width, h: rect.height };
+      }
+
+      function triggerPinRipple(providerKeyOrCoord) {
+        let ox = 4;
+        let oy = 2.5;
+        if (providerKeyOrCoord === 'gpt') { ox = 1; oy = 2.5; }
+        else if (providerKeyOrCoord === 'claude') { ox = 4; oy = 2.5; }
+        else if (providerKeyOrCoord === 'gemini') { ox = 7; oy = 2.5; }
+        else if (providerKeyOrCoord && typeof providerKeyOrCoord === 'object') {
+          ox = providerKeyOrCoord.ox;
+          oy = providerKeyOrCoord.oy;
+        }
+        motionState.ripples.push({ ox, oy, startMs: performance.now(), strength: 1.0 });
+        if (motionState.ripples.length > 4) motionState.ripples.shift();
+        if (!state.motionEnabled) renderAllMotionPlates(performance.now(), 0);
+      }
+
+      function syncMotionTargets(triggerKey) {
+        const nowMs = performance.now();
+        for (const k of ['gpt', 'claude', 'gemini']) {
+          const targetPct = getEffectiveRemain(k);
+          const tw = motionState.tweens[k];
+          if (Math.abs(tw.to - targetPct) > 0.01) {
+            tw.from = tw.val;
+            tw.to = targetPct;
+            tw.startMs = nowMs;
+          }
+        }
+        if (triggerKey) triggerPinRipple(triggerKey);
+      }
+
+      function updateMotionTweens(nowMs) {
+        const dur = Math.max(150, Number(state.motionParams?.easeDur) || 650);
+        for (const k of ['gpt', 'claude', 'gemini']) {
+          const tw = motionState.tweens[k];
+          if (!state.motionEnabled || tw.startMs === 0) {
+            tw.val = tw.to;
+            continue;
+          }
+          const rawT = Math.min(1, Math.max(0, (nowMs - tw.startMs) / dur));
+          tw.val = tw.from + (tw.to - tw.from) * easeCubicInOut(rawT);
+        }
+      }
+
+      // PLATE 01 · EASING CAM (s = ease(t))
+      function drawEasingCam(nowMs, pal) {
+        const canvas = document.getElementById('canvas-easing-cam');
+        const surface = prepHiDpiCanvas(canvas);
+        if (!surface) return;
+        const { ctx, w, h } = surface;
+        const bestKey = getRecommendedKey();
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Left: Cubic S-Curve coordinate drafting box
+        const pad = 16;
+        const plotW = Math.min(138, w * 0.42);
+        const plotH = h - pad * 2 - 14;
+        const px0 = pad + 6;
+        const py0 = pad + 4;
+
+        // Subtle grid
+        ctx.strokeStyle = pal.rule;
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const gx = px0 + (plotW * i) / 4;
+          const gy = py0 + (plotH * i) / 4;
+          ctx.beginPath(); ctx.moveTo(gx, py0); ctx.lineTo(gx, py0 + plotH); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(px0, gy); ctx.lineTo(px0 + plotW, gy); ctx.stroke();
+        }
+
+        // Axes
+        ctx.strokeStyle = pal.ink3;
+        ctx.beginPath();
+        ctx.moveTo(px0, py0); ctx.lineTo(px0, py0 + plotH); ctx.lineTo(px0 + plotW, py0 + plotH);
+        ctx.stroke();
+
+        // Draw cubic S-curve s = ease(t)
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const t = i / 48;
+          const s = easeCubicInOut(t);
+          const x = px0 + t * plotW;
+          const y = py0 + (1 - s) * plotH;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Continuous relay phase (3-segment sequential relay) + live remaining quota mapping
+        const cycleSec = Math.max(1.8, ((state.motionParams?.easeDur || 650) * 3.8) / 1000);
+        const phase = state.motionEnabled ? (motionState.clock % cycleSec) / cycleSec : 0.62;
+        const tracks = [
+          { key: 'gpt', label: 'GPT · S-CURVE', ease: easeCubicInOut, seg: 0 },
+          { key: 'claude', label: 'CLAUDE · OUT', ease: easeCubicOut, seg: 1 },
+          { key: 'gemini', label: 'GEMINI · IN', ease: easeCubicIn, seg: 2 },
+        ];
+
+        // Right: Three relay tracks driven by live quota + eased relay pulse
+        const rx0 = px0 + plotW + 20;
+        const rw = Math.max(60, w - rx0 - pad);
+        const rowGap = plotH / 3;
+
+        tracks.forEach((tr, idx) => {
+          const eff = motionState.tweens[tr.key].val / 100;
+          const segStart = idx / 3;
+          const segEnd = (idx + 1) / 3;
+          const segT = Math.min(1, Math.max(0, (phase - segStart) / (segEnd - segStart)));
+          const relayS = tr.ease(segT);
+          const isBest = tr.key === bestKey;
+          const isActiveRelay = phase >= segStart && phase < segEnd;
+
+          // Plot bead on S-curve at actual quota ratio
+          const bx = px0 + eff * plotW;
+          const by = py0 + (1 - easeCubicInOut(eff)) * plotH;
+          ctx.fillStyle = isBest || isActiveRelay ? pal.vermilion : pal.ink;
+          ctx.beginPath();
+          ctx.arc(bx, by, isBest ? 4 : 2.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Track baseline on right
+          const ty = py0 + idx * rowGap + rowGap * 0.62;
+          ctx.fillStyle = isBest ? pal.vermilion : pal.ink2;
+          ctx.font = '500 10px "JetBrains Mono", monospace';
+          ctx.fillText(`${tr.label}`, rx0, ty - 11);
+
+          const pctStr = `${Math.round(motionState.tweens[tr.key].val)}%`;
+          ctx.textAlign = 'right';
+          ctx.fillText(pctStr, rx0 + rw, ty - 11);
+          ctx.textAlign = 'left';
+
+          ctx.strokeStyle = pal.rule;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(rx0, ty);
+          ctx.lineTo(rx0 + rw, ty);
+          ctx.stroke();
+
+          // Quota fill segment
+          const qx = rx0 + eff * rw;
+          ctx.strokeStyle = isBest ? pal.vermilion : pal.ink;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(rx0, ty);
+          ctx.lineTo(qx, ty);
+          ctx.stroke();
+
+          // Relay eased bead traveling along quota span
+          const beadX = rx0 + eff * rw * (state.motionEnabled ? (0.15 + 0.85 * relayS) : 1);
+          ctx.fillStyle = isActiveRelay || isBest ? pal.vermilion : pal.ink;
+          ctx.fillRect(beadX - 3, ty - 5, 6, 10);
+        });
+
+        // Bottom caption inside plot
+        ctx.fillStyle = pal.ink3;
+        ctx.font = '400 9.5px "JetBrains Mono", monospace';
+        ctx.fillText('t=0', px0, h - 6);
+        ctx.fillText('t=1', px0 + plotW - 16, h - 6);
+        ctx.fillText('RELAY TIMELINE', rx0, h - 6);
+      }
+
+      // PLATE 02 · PIN FIELD (delay = distance × Δt)
+      function drawPinField(nowMs, pal) {
+        const canvas = document.getElementById('canvas-pin-field');
+        const surface = prepHiDpiCanvas(canvas);
+        if (!surface) return;
+        const { ctx, w, h } = surface;
+        const bestKey = getRecommendedKey();
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const cols = 9;
+        const rows = 5;
+        const dtSec = Math.max(0.015, (state.motionParams?.pinDt || 45) / 1000);
+        const cx = w * 0.5;
+        const cy = h * 0.56;
+        const stepX = Math.min(20, (w - 40) / (cols + rows));
+        const stepY = stepX * 0.52;
+
+        // Clean expired ripples (> 4.2s old)
+        motionState.ripples = motionState.ripples.filter((r) => nowMs - r.startMs < 4200);
+
+        // Ambient gentle center pulse every 3.6s if motion is enabled & no active ripple
+        if (state.motionEnabled && motionState.ripples.length === 0) {
+          const autoCycle = (motionState.clock % 3.6);
+          if (autoCycle < 0.06) {
+            motionState.ripples.push({ ox: 4, oy: 2, startMs: nowMs, strength: 0.65 });
+          }
+        }
+
+        const keysByBand = ['gpt', 'claude', 'gemini'];
+
+        // Draw back-to-front for crisp isometric depth
+        for (let gy = 0; gy < rows; gy++) {
+          for (let gx = 0; gx < cols; gx++) {
+            const band = Math.min(2, Math.floor(gx / 3));
+            const pKey = keysByBand[band];
+            const remainRatio = motionState.tweens[pKey].val / 100;
+
+            const isoX = cx + (gx - gy - (cols - rows) / 2) * stepX;
+            const isoY = cy + (gx + gy - (cols + rows - 2) / 2) * stepY;
+
+            // Compute distance-delayed wave lift: delay = distance × Δt
+            let waveLift = 0;
+            for (const rp of motionState.ripples) {
+              const dist = Math.hypot(gx - rp.ox, gy - rp.oy);
+              const elapsed = (nowMs - rp.startMs) / 1000 - dist * dtSec;
+              if (elapsed > 0 && elapsed < 1.05) {
+                const env = Math.sin((elapsed / 1.05) * Math.PI);
+                waveLift += env * env * 22 * rp.strength;
+              }
+            }
+
+            const baseH = 6 + remainRatio * 26;
+            const pinH = baseH + (state.motionEnabled ? waveLift : 0);
+            const isHot = waveLift > 4.5 || pKey === bestKey;
+
+            // Base socket dot
+            ctx.fillStyle = pal.rule;
+            ctx.beginPath();
+            ctx.arc(isoX, isoY, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Vertical isometric pin stem
+            ctx.strokeStyle = isHot ? pal.vermilion : pal.ink2;
+            ctx.lineWidth = waveLift > 4.5 ? 1.8 : 1.15;
+            ctx.beginPath();
+            ctx.moveTo(isoX, isoY);
+            ctx.lineTo(isoX, isoY - pinH);
+            ctx.stroke();
+
+            // Pin head cap
+            ctx.fillStyle = waveLift > 4.5 ? pal.vermilion : pKey === bestKey ? pal.vermilion : pal.ink;
+            ctx.beginPath();
+            ctx.arc(isoX, isoY - pinH, waveLift > 4.5 ? 2.8 : 2.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Band legend at bottom
+        ctx.font = '500 9.5px "JetBrains Mono", monospace';
+        const labels = [
+          { txt: `GPT ${Math.round(motionState.tweens.gpt.val)}%`, x: 12, key: 'gpt' },
+          { txt: `CLAUDE ${Math.round(motionState.tweens.claude.val)}%`, x: w * 0.5 - 32, key: 'claude' },
+          { txt: `GEMINI ${Math.round(motionState.tweens.gemini.val)}%`, x: w - 76, key: 'gemini' },
+        ];
+        labels.forEach((lb) => {
+          ctx.fillStyle = lb.key === bestKey ? pal.vermilion : pal.ink3;
+          ctx.fillText(lb.txt, lb.x, h - 8);
+        });
+      }
+
+      // PLATE 08 · FIELD PLOTTER (v = field(x, y))
+      function initFieldParticles(w, h) {
+        motionState.particles = [];
+        const count = 26;
+        for (let i = 0; i < count; i++) {
+          motionState.particles.push({
+            x: (i / count) * w,
+            y: ((i * 37) % Math.max(40, h - 24)) + 12,
+            trail: [],
+            vermilion: i % 5 === 0,
+          });
+        }
+      }
+
+      function fieldAngle(x, y, t, pressure) {
+        const nx = x * 0.015;
+        const ny = y * 0.022;
+        const curl = 0.55 + pressure * 1.45;
+        return (Math.sin(nx * 1.6 + t * 0.55) * Math.cos(ny * 1.4 - t * 0.4) + Math.sin((nx + ny) * 0.9 + t * 0.3)) * curl;
+      }
+
+      function drawFieldPlotter(dtSec, pal) {
+        const canvas = document.getElementById('canvas-field-plotter');
+        const surface = prepHiDpiCanvas(canvas);
+        if (!surface) return;
+        const { ctx, w, h } = surface;
+
+        if (motionState.particles.length === 0) initFieldParticles(w, h);
+
+        const avgRemain = (motionState.tweens.gpt.val + motionState.tweens.claude.val + motionState.tweens.gemini.val) / 3;
+        const hasAlertDiff = state.crawler.targets.some((t) => t.changed);
+        const pressure = Math.min(1, Math.max(0, (100 - avgRemain) / 100 + (hasAlertDiff ? 0.35 : 0)));
+        const speedMul = Number(state.motionParams?.fieldSpeed) || 1.1;
+
+        const statusNote = document.getElementById('field-status-note');
+        if (statusNote) {
+          statusNote.textContent = hasAlertDiff
+            ? 'DIFF TURBULENCE · 告警'
+            : avgRemain >= 60
+            ? 'LAMINAR · 充裕稳态'
+            : avgRemain >= 30
+            ? 'CURLED · 中等负载'
+            : 'TURBULENT · 紧张压力';
+          statusNote.style.color = hasAlertDiff || avgRemain < 30 ? 'var(--vermilion)' : 'var(--ink-3)';
+        }
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Background vector direction ticks (always readable in static frame!)
+        const cols = 12;
+        const rows = 5;
+        ctx.strokeStyle = pal.rule;
+        ctx.lineWidth = 1;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const gx = ((c + 0.5) * w) / cols;
+            const gy = ((r + 0.5) * (h - 18)) / rows + 4;
+            const ang = fieldAngle(gx, gy, motionState.clock, pressure);
+            const len = 7;
+            ctx.beginPath();
+            ctx.moveTo(gx - Math.cos(ang) * len * 0.5, gy - Math.sin(ang) * len * 0.5);
+            ctx.lineTo(gx + Math.cos(ang) * len * 0.5, gy + Math.sin(ang) * len * 0.5);
+            ctx.stroke();
+          }
+        }
+
+        // Advance & draw nib trails
+        const step = state.motionEnabled ? (34 + pressure * 42) * speedMul * Math.min(dtSec, 0.05) : 0;
+        for (const p of motionState.particles) {
+          if (step > 0) {
+            const ang = fieldAngle(p.x, p.y, motionState.clock, pressure);
+            p.x += Math.cos(ang) * step + step * 0.42;
+            p.y += Math.sin(ang) * step;
+            p.trail.push([p.x, p.y]);
+            if (p.trail.length > 22) p.trail.shift();
+            if (p.x > w + 4 || p.y < 2 || p.y > h - 18) {
+              p.x = 2;
+              p.y = 10 + Math.random() * Math.max(20, h - 32);
+              p.trail = [[p.x, p.y]];
+            }
+          } else if (p.trail.length < 10) {
+            // Build static readable streamline when paused / reduced-motion
+            let sx = p.x;
+            let sy = p.y;
+            p.trail = [[sx, sy]];
+            for (let k = 0; k < 14; k++) {
+              const ang = fieldAngle(sx, sy, 0.8, pressure);
+              sx += Math.cos(ang) * 5 + 3;
+              sy += Math.sin(ang) * 5;
+              p.trail.push([sx, sy]);
+            }
+          }
+
+          if (p.trail.length > 1) {
+            ctx.strokeStyle = p.vermilion || hasAlertDiff ? pal.vermilion : pal.ink2;
+            ctx.lineWidth = p.vermilion ? 1.35 : 0.9;
+            ctx.globalAlpha = p.vermilion ? 0.88 : 0.45;
+            ctx.beginPath();
+            p.trail.forEach((pt, idx) => {
+              if (idx === 0) ctx.moveTo(pt[0], pt[1]);
+              else ctx.lineTo(pt[0], pt[1]);
+            });
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+
+            const tip = p.trail[p.trail.length - 1];
+            if (p.vermilion) {
+              ctx.fillStyle = pal.vermilion;
+              ctx.beginPath();
+              ctx.arc(tip[0], tip[1], 2.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Bottom drafting label
+        ctx.fillStyle = pal.ink3;
+        ctx.font = '400 9.5px "JetBrains Mono", monospace';
+        ctx.fillText(`PRESSURE ${(pressure * 100).toFixed(0)}% · CURL ${(0.55 + pressure * 1.45).toFixed(2)}`, 10, h - 6);
+      }
+
+      // PLATE 15 · PARAMETER GEAR (Tweakpane calibration dialog mechanical feedback)
+      function drawParameterGear(dtSec, pal) {
+        const dlg = document.getElementById('calibration-dialog');
+        if (!dlg || !dlg.open) return;
+        const canvas = document.getElementById('canvas-param-gear');
+        const surface = prepHiDpiCanvas(canvas);
+        if (!surface) return;
+        const { ctx, w, h } = surface;
+
+        const shortVal = clampPct(document.getElementById('modal-short-range')?.value ?? 60);
+        const weeklyVal = clampPct(document.getElementById('modal-weekly-range')?.value ?? 60);
+        const minsVal = Math.max(1, parseInt(document.getElementById('modal-short-mins')?.value, 10) || 120);
+
+        const teeth = Math.round(10 + (shortVal / 100) * 18); // 10..28 teeth
+        const omega = 0.25 + (weeklyVal / 100) * 1.95;        // angular speed rad/s
+        const phaseDeg = Math.round(((minsVal % 300) / 300) * 360);
+        const phaseRad = (phaseDeg * Math.PI) / 180;
+
+        if (state.motionEnabled) {
+          motionState.gearAngle += omega * Math.min(dtSec, 0.05);
+        }
+
+        const readout = document.getElementById('gear-readout');
+        if (readout) readout.textContent = `Z=${teeth} · ω=${omega.toFixed(2)} · φ=${phaseDeg}°`;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const rOuter = Math.min(w, h) * 0.38;
+        const rRoot = rOuter * 0.8;
+        const rInner = rOuter * 0.32;
+
+        // Architectural center crosshairs & pitch circle
+        ctx.strokeStyle = pal.rule;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(14, cy); ctx.lineTo(w - 14, cy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, h - 10); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, (rOuter + rRoot) * 0.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Draw involute-style gear outline
+        const rot = motionState.gearAngle + phaseRad;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+
+        ctx.beginPath();
+        const step = (Math.PI * 2) / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const a0 = i * step;
+          const a1 = a0 + step * 0.18;
+          const a2 = a0 + step * 0.34;
+          const a3 = a0 + step * 0.62;
+          const a4 = a0 + step * 0.78;
+          const pts = [
+            [Math.cos(a0) * rRoot, Math.sin(a0) * rRoot],
+            [Math.cos(a1) * rRoot, Math.sin(a1) * rRoot],
+            [Math.cos(a2) * rOuter, Math.sin(a2) * rOuter],
+            [Math.cos(a3) * rOuter, Math.sin(a3) * rOuter],
+            [Math.cos(a4) * rRoot, Math.sin(a4) * rRoot],
+          ];
+          pts.forEach((pt, idx) => {
+            if (i === 0 && idx === 0) ctx.moveTo(pt[0], pt[1]);
+            else ctx.lineTo(pt[0], pt[1]);
+          });
+        }
+        ctx.closePath();
+        ctx.fillStyle = pal.surface;
+        ctx.fill();
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Vermilion active quota arc & spoke
+        const activeArc = (shortVal / 100) * Math.PI * 2;
+        ctx.strokeStyle = pal.vermilion;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, rRoot * 0.72, -Math.PI / 2, -Math.PI / 2 + activeArc);
+        ctx.stroke();
+
+        // Hub & vermilion phase needle
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(0, 0, rInner, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.strokeStyle = pal.vermilion;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -rOuter * 0.92); ctx.stroke();
+
+        ctx.fillStyle = pal.vermilion;
+        ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Side telemetry labels
+        ctx.fillStyle = pal.ink3;
+        ctx.font = '400 10px "JetBrains Mono", monospace';
+        ctx.fillText(`5H → TEETH (${teeth})`, 10, 18);
+        ctx.fillText(`WK → SPEED (${omega.toFixed(1)})`, 10, h - 10);
+        ctx.textAlign = 'right';
+        ctx.fillText(`PHASE ${phaseDeg}°`, w - 10, 18);
+        ctx.textAlign = 'left';
+      }
+
+      // ===================== FIGURE 01: TEST-TUBE LIQUID POURING ENGINE =====================
+      // 6 graduated lab test tubes (3 providers × [5h window, weekly/period]) with live pour-in stream,
+      // rising bubbles, surface droplets, and damped slosh wave meniscus.
+      const tubeState = {
+        tubes: Array.from({ length: 6 }, (_, idx) => ({
+          idx,
+          provider: ['gpt', 'gpt', 'claude', 'claude', 'gemini', 'gemini'][idx],
+          kind: idx % 2 === 0 ? 'short' : 'weekly',
+          current: 0,
+          target: 0,
+          vel: 0,
+          slosh: 0,
+          sloshVel: 0,
+          pouring: 0,      // 0..1 stream intensity
+          pourDelay: 0,    // staggered start seconds
+          bubbles: [],
+          drops: [],
+          rect: null,
+        })),
+        hoverIdx: -1,
+        initialized: false,
+      };
+
+      function getChartTargetValues() {
+        const keys = ['gpt', 'claude', 'gemini'];
+        const isRemain = state.chartMode === 'remain';
+        const vals = [];
+        for (const k of keys) {
+          const p = state.providers[k];
+          const hasShort = Boolean(PLAN_CATALOG[k].plans[p.plan]?.hasShort);
+          const sVal = !hasShort ? (isRemain ? 100 : 0) : (isRemain ? p.shortRemain : 100 - p.shortRemain);
+          const wVal = isRemain ? p.weeklyRemain : 100 - p.weeklyRemain;
+          vals.push(sVal, wVal);
+        }
+        return vals;
+      }
+
+      function syncTestTubeTargets(forcePourFromZero = false) {
+        const targets = getChartTargetValues();
+        tubeState.tubes.forEach((tube, i) => {
+          const nextTarget = clampPct(targets[i]);
+          if (forcePourFromZero || !tubeState.initialized) {
+            tube.current = state.motionEnabled ? 0 : nextTarget;
+            tube.target = nextTarget;
+            tube.vel = 0;
+            tube.slosh = state.motionEnabled ? 6.5 : 0;
+            tube.sloshVel = 0;
+            tube.pourDelay = forcePourFromZero || !tubeState.initialized ? i * 0.11 : 0;
+            tube.pouring = state.motionEnabled && nextTarget > 0 ? 1 : 0;
+            tube.bubbles = [];
+            tube.drops = [];
+          } else {
+            const delta = nextTarget - tube.target;
+            tube.target = nextTarget;
+            if (Math.abs(delta) > 0.5) {
+              // Excites realistic sloshing wave; rising levels reopen the pour stream
+              tube.sloshVel += (delta > 0 ? 18 : -16);
+              if (delta > 0) {
+                tube.pourDelay = 0;
+                tube.pouring = 1;
+              }
+            }
+          }
+        });
+        tubeState.initialized = true;
+        if (!state.motionEnabled) {
+          tubeState.tubes.forEach((t) => {
+            t.current = t.target;
+            t.pouring = 0;
+            t.slosh = 0;
+          });
+          drawTestTubeChart(0, getAtlasPalette());
+        }
+      }
+
+      function hexOrRgbWithAlpha(color, alpha) {
+        // Handles hex #RRGGBB cleanly; falls back gracefully
+        const c = color.trim();
+        if (c.startsWith('#') && c.length === 7) {
+          const r = parseInt(c.slice(1, 3), 16);
+          const g = parseInt(c.slice(3, 5), 16);
+          const b = parseInt(c.slice(5, 7), 16);
+          return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+        return c;
+      }
+
+      function traceTestTubePath(ctx, x, y, w, h) {
+        const r = Math.min(w * 0.48, 22);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y + h - r);
+        ctx.arcTo(x, y + h, x + r, y + h, r);
+        ctx.lineTo(x + w - r, y + h);
+        ctx.arcTo(x + w, y + h, x + w, y + h - r, r);
+        ctx.lineTo(x + w, y);
+        ctx.closePath();
+      }
+
+      function drawTestTubeChart(dtSec, pal) {
+        const canvas = document.getElementById('quota-chart');
+        const surface = prepHiDpiCanvas(canvas);
+        if (!surface) return;
+        const { ctx, w, h } = surface;
+        const bestKey = getRecommendedKey();
+        const isRemain = state.chartMode === 'remain';
+        const isDark = state.theme === 'olive';
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = pal.surface;
+        ctx.fillRect(0, 0, w, h);
+
+        // Drafting margins: reserve room at top for pipette pouring nozzles & bottom for labels + legend
+        const padLeft = 44;
+        const padRight = 18;
+        const padTop = 34;
+        const padBottom = 64;
+        const plotW = Math.max(120, w - padLeft - padRight);
+        const plotH = Math.max(120, h - padTop - padBottom);
+        const baseY = padTop + plotH;
+
+        // Horizontal reference grid lines (0%, 25%, 50%, 75%, 100%)
+        ctx.font = '400 11px "JetBrains Mono", monospace';
+        ctx.textBaseline = 'middle';
+        for (let pct = 0; pct <= 100; pct += 25) {
+          const gy = baseY - (pct / 100) * plotH;
+          ctx.strokeStyle = pct === 0 ? pal.ink : pal.rule;
+          ctx.lineWidth = pct === 0 ? 1.25 : 1;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, gy);
+          ctx.lineTo(padLeft + plotW, gy);
+          ctx.stroke();
+
+          ctx.fillStyle = pal.ink3;
+          ctx.textAlign = 'right';
+          ctx.fillText(`${pct}%`, padLeft - 8, gy);
+        }
+        ctx.textAlign = 'left';
+
+        // Group geometry (3 providers, 2 test tubes per provider)
+        const groupW = plotW / 3;
+        const tubeW = Math.max(22, Math.min(46, groupW * 0.25));
+        const pairGap = Math.max(8, Math.min(18, tubeW * 0.36));
+        const providerLabels = ['GPT / Codex', 'Claude / Code', 'Gemini / API'];
+
+        const stepDt = Math.min(dtSec, 0.05);
+
+        for (let g = 0; g < 3; g++) {
+          const groupCx = padLeft + groupW * (g + 0.5);
+          const isBestGroup = ['gpt', 'claude', 'gemini'][g] === bestKey;
+
+          // Provider axis label
+          ctx.fillStyle = isBestGroup ? pal.vermilion : pal.ink;
+          ctx.font = `${isBestGroup ? '600' : '500'} 12px "Inter", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(providerLabels[g], groupCx, baseY + 20);
+
+          for (let sub = 0; sub < 2; sub++) {
+            const idx = g * 2 + sub;
+            const tube = tubeState.tubes[idx];
+            const tx = sub === 0 ? groupCx - pairGap * 0.5 - tubeW : groupCx + pairGap * 0.5;
+            const ty = padTop;
+            tube.rect = { x: tx, y: ty, w: tubeW, h: plotH };
+
+            // --- Fluid & Pour Physics Step ---
+            if (state.motionEnabled && stepDt > 0) {
+              if (tube.pourDelay > 0) {
+                tube.pourDelay = Math.max(0, tube.pourDelay - stepDt);
+              } else {
+                const diff = tube.target - tube.current;
+                if (diff > 0.35) {
+                  // Pouring upward like liquid filling a test tube
+                  const fillRate = Math.max(26, diff * 2.55);
+                  tube.current = Math.min(tube.target, tube.current + fillRate * stepDt);
+                  tube.pouring = Math.min(1, tube.pouring + stepDt * 7);
+                  // Excite surface turbulence + spawn bubbles & splash drops
+                  tube.sloshVel += (Math.sin(motionState.clock * 19 + idx * 1.7) * 14) * stepDt;
+                  if (Math.random() < 0.42 && tube.bubbles.length < 14) {
+                    tube.bubbles.push({
+                      rx: 0.22 + Math.random() * 0.56,
+                      yPct: Math.max(2, tube.current * (0.15 + Math.random() * 0.65)),
+                      r: 1.1 + Math.random() * 1.9,
+                      vy: 14 + Math.random() * 20,
+                      phase: Math.random() * Math.PI * 2,
+                    });
+                  }
+                  if (Math.random() < 0.32 && tube.drops.length < 8) {
+                    tube.drops.push({
+                      x: tx + tubeW * 0.5 + (Math.random() - 0.5) * 4,
+                      y: baseY - (tube.current / 100) * plotH,
+                      vx: (Math.random() - 0.5) * 34,
+                      vy: -(18 + Math.random() * 26),
+                      life: 1,
+                    });
+                  }
+                } else if (diff < -0.35) {
+                  // Smooth draining downward
+                  const drainRate = Math.max(22, Math.abs(diff) * 3.1);
+                  tube.current = Math.max(tube.target, tube.current - drainRate * stepDt);
+                  tube.pouring = Math.max(0, tube.pouring - stepDt * 8);
+                } else {
+                  tube.current = tube.target;
+                  tube.pouring = Math.max(0, tube.pouring - stepDt * 4.5);
+                }
+
+                // Spring-damped surface slosh oscillator
+                const kSpring = 28;
+                const damping = 3.2;
+                const accel = -kSpring * tube.slosh - damping * tube.sloshVel;
+                tube.sloshVel += accel * stepDt;
+                tube.slosh += tube.sloshVel * stepDt;
+              }
+
+              // Update rising bubbles inside liquid
+              for (const b of tube.bubbles) {
+                b.yPct += b.vy * stepDt;
+              }
+              tube.bubbles = tube.bubbles.filter((b) => b.yPct < tube.current - 2);
+
+              // Update splash droplets above meniscus
+              for (const d of tube.drops) {
+                d.x += d.vx * stepDt;
+                d.y += d.vy * stepDt;
+                d.vy += 120 * stepDt;
+                d.life -= stepDt * 2.4;
+              }
+              tube.drops = tube.drops.filter((d) => d.life > 0);
+            } else if (!state.motionEnabled) {
+              tube.current = tube.target;
+              tube.pouring = 0;
+            }
+
+            // Palette for this tube
+            const isPrimaryTube = sub === 0;
+            const baseColor = isBestGroup ? pal.vermilion : pal.ink;
+            const fillFront = isPrimaryTube
+              ? hexOrRgbWithAlpha(baseColor, isDark ? 0.88 : 0.90)
+              : hexOrRgbWithAlpha(baseColor, isDark ? 0.36 : 0.28);
+            const fillBack = isPrimaryTube
+              ? hexOrRgbWithAlpha(baseColor, isDark ? 0.56 : 0.52)
+              : hexOrRgbWithAlpha(baseColor, isDark ? 0.22 : 0.16);
+            const strokeColor = isBestGroup ? pal.vermilion : (isPrimaryTube ? pal.ink : pal.ink2);
+            const isHovered = tubeState.hoverIdx === idx;
+
+            // 1. Subtle glass vessel interior background
+            ctx.save();
+            traceTestTubePath(ctx, tx, ty, tubeW, plotH);
+            ctx.fillStyle = isDark ? 'rgba(255, 240, 202, 0.035)' : 'rgba(26, 25, 22, 0.03)';
+            ctx.fill();
+            ctx.clip();
+
+            // 2. Overhead pouring liquid stream (falling from pipette spout into meniscus!)
+            const liquidH = (tube.current / 100) * plotH;
+            const surfaceY = baseY - liquidH;
+
+            if (tube.pouring > 0.03 && tube.target > 0) {
+              const streamW = Math.max(1.5, Math.min(4.2, tubeW * 0.12) * tube.pouring);
+              const streamX = tx + tubeW * 0.5;
+              const grad = ctx.createLinearGradient(streamX, ty - 14, streamX, surfaceY + 4);
+              grad.addColorStop(0, hexOrRgbWithAlpha(baseColor, 0.25 * tube.pouring));
+              grad.addColorStop(0.25, hexOrRgbWithAlpha(baseColor, 0.85 * tube.pouring));
+              grad.addColorStop(1, hexOrRgbWithAlpha(baseColor, 0.95 * tube.pouring));
+              ctx.strokeStyle = grad;
+              ctx.lineWidth = streamW;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              // Gentle organic liquid wobble in the falling stream
+              const wobble = Math.sin(motionState.clock * 22 + idx) * 1.1 * tube.pouring;
+              ctx.moveTo(streamX, ty - 2);
+              ctx.quadraticCurveTo(streamX + wobble, (ty + surfaceY) * 0.5, streamX, surfaceY + 3);
+              ctx.stroke();
+            }
+
+            // 3. Liquid column with dual-layer animated wave meniscus (back wave + front wave)
+            if (tube.current > 0.4) {
+              const amp = state.motionEnabled
+                ? Math.min(6.5, 1.35 + Math.abs(tube.slosh) * 0.45 + tube.pouring * 2.4 + (isHovered ? 1.5 : 0))
+                : 1.2;
+              const phase = motionState.clock * (3.2 + tube.pouring * 3.8) + idx * 1.35;
+              const tilt = state.motionEnabled ? tube.slosh * 0.35 : 0;
+
+              // Back meniscus layer (depth)
+              ctx.fillStyle = fillBack;
+              ctx.beginPath();
+              ctx.moveTo(tx - 2, baseY + 2);
+              for (let s = 0; s <= 18; s++) {
+                const u = s / 18;
+                const wx = tx + u * tubeW;
+                const wy = surfaceY - 1.5 + Math.sin(u * Math.PI * 2 + phase + 1.9) * (amp * 0.72) - (u - 0.5) * tilt;
+                ctx.lineTo(wx, wy);
+              }
+              ctx.lineTo(tx + tubeW + 2, baseY + 2);
+              ctx.closePath();
+              ctx.fill();
+
+              // Front meniscus layer
+              ctx.fillStyle = fillFront;
+              ctx.beginPath();
+              ctx.moveTo(tx - 2, baseY + 2);
+              for (let s = 0; s <= 20; s++) {
+                const u = s / 20;
+                const wx = tx + u * tubeW;
+                const wy = surfaceY + Math.sin(u * Math.PI * 2 + phase) * amp + (u - 0.5) * tilt;
+                ctx.lineTo(wx, wy);
+              }
+              ctx.lineTo(tx + tubeW + 2, baseY + 2);
+              ctx.closePath();
+              ctx.fill();
+
+              // Crisp meniscus surface highlight rim
+              ctx.strokeStyle = isDark ? 'rgba(255, 240, 202, 0.45)' : 'rgba(250, 247, 240, 0.65)';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              for (let s = 0; s <= 20; s++) {
+                const u = s / 20;
+                const wx = tx + u * tubeW;
+                const wy = surfaceY + Math.sin(u * Math.PI * 2 + phase) * amp + (u - 0.5) * tilt;
+                if (s === 0) ctx.moveTo(wx, wy);
+                else ctx.lineTo(wx, wy);
+              }
+              ctx.stroke();
+
+              // Rising micro-bubbles inside the liquid
+              for (const b of tube.bubbles) {
+                const bx = tx + b.rx * tubeW + Math.sin(motionState.clock * 6 + b.phase) * 1.8;
+                const by = baseY - (b.yPct / 100) * plotH;
+                ctx.strokeStyle = isDark ? 'rgba(255, 240, 202, 0.5)' : 'rgba(250, 247, 240, 0.75)';
+                ctx.lineWidth = 0.9;
+                ctx.beginPath();
+                ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+            }
+
+            // Splash droplets inside upper tube air space
+            for (const d of tube.drops) {
+              ctx.fillStyle = hexOrRgbWithAlpha(baseColor, Math.max(0, d.life * 0.85));
+              ctx.beginPath();
+              ctx.arc(d.x, d.y, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // 4. Vertical glass reflection streak on left inner wall
+            ctx.fillStyle = isDark ? 'rgba(255, 240, 202, 0.08)' : 'rgba(255, 255, 255, 0.48)';
+            ctx.fillRect(tx + 4, ty + 6, Math.max(2, tubeW * 0.1), plotH - 18);
+
+            ctx.restore();
+
+            // 5. Outer test-tube glass contour + flared top lip + graduated tick marks
+            traceTestTubePath(ctx, tx, ty, tubeW, plotH);
+            ctx.strokeStyle = isHovered ? pal.vermilion : strokeColor;
+            ctx.lineWidth = isHovered ? 1.8 : 1.15;
+            ctx.stroke();
+
+            // Flared laboratory test-tube rim at top
+            ctx.strokeStyle = isHovered ? pal.vermilion : strokeColor;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(tx - 3, ty);
+            ctx.lineTo(tx + tubeW + 3, ty);
+            ctx.stroke();
+
+            // Tiny overhead pipette nozzle spout (lights up vermilion while pouring!)
+            const spoutX = tx + tubeW * 0.5;
+            if (tube.pouring > 0.05) {
+              ctx.strokeStyle = pal.vermilion;
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(spoutX - 3, ty - 14);
+              ctx.lineTo(spoutX, ty - 7);
+              ctx.lineTo(spoutX + 3, ty - 14);
+              ctx.stroke();
+
+              // Connecting upper stream segment between spout and tube mouth
+              ctx.strokeStyle = hexOrRgbWithAlpha(baseColor, 0.85 * tube.pouring);
+              ctx.lineWidth = Math.max(1.4, Math.min(3.5, tubeW * 0.1) * tube.pouring);
+              ctx.beginPath();
+              ctx.moveTo(spoutX, ty - 7);
+              ctx.lineTo(spoutX, ty + 1);
+              ctx.stroke();
+            }
+
+            // Graduated ruler tick marks etched on right edge of each glass tube
+            ctx.strokeStyle = hexOrRgbWithAlpha(pal.ink3, 0.55);
+            ctx.lineWidth = 0.9;
+            for (let tPct = 10; tPct <= 90; tPct += 10) {
+              const tickY = baseY - (tPct / 100) * plotH;
+              const tickLen = tPct % 25 === 0 || tPct === 50 ? 6 : 3;
+              ctx.beginPath();
+              ctx.moveTo(tx + tubeW - tickLen, tickY);
+              ctx.lineTo(tx + tubeW, tickY);
+              ctx.stroke();
+            }
+
+            // Numeric readout above each test tube (tabular monospace)
+            ctx.fillStyle = isHovered || (isBestGroup && isPrimaryTube) ? pal.vermilion : pal.ink2;
+            ctx.font = `${isHovered ? '600' : '500'} 10.5px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.fillText(`${Math.round(tube.current)}%`, tx + tubeW * 0.5, ty - (tube.pouring > 0.05 ? 20 : 10));
+          }
+        }
+
+        // Bottom Legend (matches original layout)
+        const legY = baseY + 46;
+        const legItems = [
+          { label: isRemain ? '5h 窗口剩余 (%)' : '5h 窗口已用 (%)', solid: true },
+          { label: isRemain ? '周期总额剩余 (%)' : '周期总额已用 (%)', solid: false },
+        ];
+        ctx.font = '400 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        const totalLegW = 290;
+        let lx = padLeft + Math.max(0, (plotW - totalLegW) * 0.5);
+        legItems.forEach((item) => {
+          ctx.fillStyle = item.solid ? pal.ink : hexOrRgbWithAlpha(pal.ink, 0.25);
+          ctx.fillRect(lx, legY - 5, 10, 10);
+          ctx.strokeStyle = pal.ink2;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(lx, legY - 5, 10, 10);
+          ctx.fillStyle = pal.ink2;
+          ctx.fillText(item.label, lx + 15, legY);
+          lx += 152;
+        });
+
+        // Hover Tooltip Overlay
+        if (tubeState.hoverIdx >= 0) {
+          const t = tubeState.tubes[tubeState.hoverIdx];
+          if (t && t.rect) {
+            const pName = PLAN_CATALOG[t.provider].name;
+            const metricName = t.kind === 'short'
+              ? (isRemain ? '5h 窗口剩余' : '5h 窗口已用')
+              : (isRemain ? '周期总额剩余' : '周期总额已用');
+            const txt = `${pName} · ${metricName}: ${Math.round(t.target)}%`;
+            ctx.font = '500 11px "JetBrains Mono", monospace';
+            const tw = ctx.measureText(txt).width + 18;
+            const th = 26;
+            const bx = Math.max(padLeft, Math.min(w - padRight - tw, t.rect.x + t.rect.w * 0.5 - tw * 0.5));
+            const by = Math.max(6, t.rect.y + 8);
+            ctx.beginPath();
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(bx, by, tw, th, 8);
+            else ctx.rect(bx, by, tw, th);
+            ctx.fillStyle = pal.surface;
+            ctx.fill();
+            ctx.strokeStyle = pal.ink2;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.fillStyle = pal.vermilion;
+            ctx.beginPath();
+            ctx.arc(bx + 10, by + th * 0.5, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = pal.ink;
+            ctx.textAlign = 'left';
+            ctx.fillText(txt, bx + 18, by + th * 0.5);
+          }
+        }
+      }
+
+      function renderAllMotionPlates(nowMs, dtSec) {
+        updateMotionTweens(nowMs);
+        const pal = getAtlasPalette();
+        if (state.activeTab === 'overview') {
+          drawTestTubeChart(dtSec, pal);
+          drawEasingCam(nowMs, pal);
+          drawPinField(nowMs, pal);
+          drawFieldPlotter(dtSec, pal);
+        }
+        drawParameterGear(dtSec, pal);
+      }
+
+      function startMotionLoop() {
+        if (motionState.rafId !== null) return;
+        motionState.lastTs = performance.now();
+        const loop = (nowMs) => {
+          const dtSec = Math.min(0.05, Math.max(0, (nowMs - motionState.lastTs) / 1000));
+          motionState.lastTs = nowMs;
+          if (state.motionEnabled) {
+            motionState.clock += dtSec;
+            renderAllMotionPlates(nowMs, dtSec);
+            motionState.rafId = requestAnimationFrame(loop);
+          } else {
+            renderAllMotionPlates(nowMs, 0);
+            motionState.rafId = null;
+          }
+        };
+        motionState.rafId = requestAnimationFrame(loop);
+      }
+
+      function applyMotionToggleUI() {
+        const btn = document.getElementById('btn-motion-toggle');
+        const label = document.getElementById('motion-label');
+        const icon = document.getElementById('motion-icon');
+        if (btn) btn.setAttribute('aria-pressed', state.motionEnabled ? 'true' : 'false');
+        if (label) label.textContent = state.motionEnabled ? '动效开启' : '静帧模式';
+        if (icon) {
+          icon.setAttribute('data-lucide', state.motionEnabled ? 'activity' : 'pause');
+          icon.style.color = state.motionEnabled ? 'var(--vermilion)' : 'var(--ink-3)';
+        }
+        const durEl = document.getElementById('param-ease-dur');
+        const dtEl = document.getElementById('param-pin-dt');
+        const spdEl = document.getElementById('param-field-spd');
+        if (durEl) {
+          durEl.value = String(state.motionParams.easeDur);
+          document.getElementById('param-ease-dur-val').textContent = `${state.motionParams.easeDur}ms`;
+        }
+        if (dtEl) {
+          dtEl.value = String(state.motionParams.pinDt);
+          document.getElementById('param-pin-dt-val').textContent = `${state.motionParams.pinDt}ms`;
+        }
+        if (spdEl) {
+          spdEl.value = String(state.motionParams.fieldSpeed);
+          document.getElementById('param-field-spd-val').textContent = `${Number(state.motionParams.fieldSpeed).toFixed(1)}x`;
+        }
+        refreshIcons();
+        if (state.motionEnabled) {
+          startMotionLoop();
+        } else {
+          if (motionState.rafId !== null) {
+            cancelAnimationFrame(motionState.rafId);
+            motionState.rafId = null;
+          }
+          renderAllMotionPlates(performance.now(), 0);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_err) { /* ignore */ }
+      }
+
+      function applyTheme() {
+        const theme = state.theme === 'olive' ? 'olive' : 'atlas';
+        document.documentElement.setAttribute('data-theme', theme);
+        const label = document.getElementById('theme-label');
+        const icon = document.getElementById('theme-icon');
+        if (label) label.textContent = theme === 'olive' ? '米白图纸' : '橄榄暗色';
+        if (icon) icon.setAttribute('data-lucide', theme === 'olive' ? 'sun' : 'moon');
+        refreshIcons();
+
+        if (quotaChart) {
+          quotaChart.destroy();
+          quotaChart = null;
+          renderChart();
+        }
+        renderAllMotionPlates(performance.now(), 0);
+      }
+
+      function clampPct(v) {
+        return Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+      }
+
+      function formatDurationHMS(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const days = Math.floor(totalSec / 86400);
+        const hrs = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        return days > 0 ? `${days}d ${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+      }
+
+      function formatShortCountdown(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
+      }
+
+      function formatWeeklyCountdown(ms) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const days = Math.floor(totalSec / 86400);
+        const hrs = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        return days > 0 ? `${days}d ${hrs}h ${mins}m` : `${hrs}h ${mins}m`;
+      }
+
+      function formatRelativeTime(isoOrTs) {
+        if (!isoOrTs) return '尚未执行';
+        const d = typeof isoOrTs === 'number' ? new Date(isoOrTs) : new Date(isoOrTs);
+        if (Number.isNaN(d.getTime())) return '尚未执行';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'toast-card';
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(4px)';
+          setTimeout(() => el.remove(), 200);
+        }, 3200);
+      }
+
+      function copyToClipboard(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => showToast(`已复制 ${label}: ${text}`),
+            () => fallbackCopy(text, label)
+          );
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(`已复制 ${label}`);
+        } catch (_e) {
+          showToast('复制失败，请手动选中复制');
+        }
+        ta.remove();
+      }
+
+      function getPacificMidnightInfo() {
+        const now = new Date();
+        try {
+          const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/Los_Angeles',
+            hour12: false,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            timeZoneName: 'short',
+          }).formatToParts(now);
+
+          const getPart = (type) => parts.find((p) => p.type === type)?.value || '00';
+          let h = parseInt(getPart('hour'), 10);
+          if (h === 24) h = 0;
+          const m = parseInt(getPart('minute'), 10);
+          const s = parseInt(getPart('second'), 10);
+          const tzName = getPart('timeZoneName') || 'PT';
+
+          const elapsedSec = h * 3600 + m * 60 + s;
+          const remainSec = (86400 - elapsedSec) % 86400;
+          const pad = (n) => String(n).padStart(2, '0');
+          return {
+            countdown: formatShortCountdown(remainSec * 1000),
+            clock: `${pad(h)}:${pad(m)}:${pad(s)}`,
+            tz: tzName,
+          };
+        } catch (_err) {
+          return { countdown: '--:--:--', clock: '--:--:--', tz: 'PT' };
+        }
+      }
+
+      function getEffectiveRemain(providerKey) {
+        const p = state.providers[providerKey];
+        const planMeta = PLAN_CATALOG[providerKey].plans[p.plan] || Object.values(PLAN_CATALOG[providerKey].plans)[0];
+        return planMeta.hasShort ? Math.min(p.shortRemain, p.weeklyRemain) : p.weeklyRemain;
+      }
+
+      function getRecommendedKey() {
+        const keys = ['gpt', 'claude', 'gemini'];
+        return keys
+          .map((k) => ({ key: k, effective: getEffectiveRemain(k), weekly: state.providers[k].weeklyRemain }))
+          .sort((a, b) => b.effective - a.effective || b.weekly - a.weekly)[0].key;
+      }
+
+      function getHealthMeta(pct) {
+        if (pct >= 60) return { label: '充裕', cls: 'badge-ok' };
+        if (pct >= 30) return { label: '中等', cls: 'badge-warn' };
+        return { label: '紧张', cls: 'badge-err' };
+      }
+
+      // ===================== TABS (WITH VIEW TRANSITIONS API) =====================
+      function renderTabs() {
+        document.querySelectorAll('.plate-tab').forEach((btn) => {
+          btn.setAttribute('aria-selected', btn.dataset.tab === state.activeTab ? 'true' : 'false');
+        });
+
+        document.getElementById('view-overview').classList.toggle('hidden', state.activeTab !== 'overview');
+        document.getElementById('view-crawler').classList.toggle('hidden', state.activeTab !== 'crawler');
+        document.getElementById('view-sync').classList.toggle('hidden', state.activeTab !== 'sync');
+
+        const hasUnread = state.unreadAlerts > 0;
+        document.getElementById('nav-unread-dot')?.classList.toggle('hidden', !hasUnread);
+        document.getElementById('nav-unread-dot-mobile')?.classList.toggle('hidden', !hasUnread);
+
+        if (state.activeTab === 'overview') {
+          renderChart();
+          requestAnimationFrame(() => renderAllMotionPlates(performance.now(), 0));
+        }
+      }
+
+      function switchTab(tab) {
+        if (tab === state.activeTab) return;
+        const doUpdate = () => {
+          state.activeTab = tab;
+          if (tab === 'crawler') state.unreadAlerts = 0;
+          saveState();
+          renderTabs();
+        };
+
+        const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (typeof document.startViewTransition === 'function' && !reducedMotion) {
+          document.startViewTransition(doUpdate);
+        } else {
+          doUpdate();
+        }
+      }
+
+      function renderSyncIndicators() {
+        const { serverConnected, extensionConnected, lastSyncedAt } = state.syncMeta;
+        let statusText = '本地手动模式';
+        let dotColor = 'var(--ink-3)';
+        if (serverConnected) {
+          statusText = 'Desktop 自动同步中';
+          dotColor = 'var(--ok-fg)';
+        } else if (extensionConnected) {
+          statusText = 'Chrome 插件已桥接';
+          dotColor = 'var(--vermilion)';
+        }
+
+        ['header-sync-dot', 'sync-bridge-dot'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.background = dotColor;
+        });
+        ['header-sync-label', 'mobile-sync-label'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = statusText;
+        });
+
+        const bridgeText = document.getElementById('sync-bridge-text');
+        if (bridgeText) bridgeText.textContent = serverConnected || extensionConnected ? statusText : '等待桥接信号';
+
+        const serverState = document.getElementById('bridge-server-state');
+        if (serverState) {
+          serverState.textContent = serverConnected ? '在线 (127.0.0.1:8787)' : '未连接';
+          serverState.style.color = serverConnected ? 'var(--ok-fg)' : 'var(--ink-3)';
+        }
+        const extState = document.getElementById('bridge-ext-state');
+        if (extState) {
+          extState.textContent = extensionConnected ? '已桥接' : '未检测';
+          extState.style.color = extensionConnected ? 'var(--vermilion)' : 'var(--ink-3)';
+        }
+        const lastEl = document.getElementById('sync-last-time');
+        if (lastEl) lastEl.textContent = lastSyncedAt ? formatRelativeTime(lastSyncedAt) : '暂无记录';
+      }
+
+      // ===================== KPI & PROVIDER CARDS =====================
+      function renderKPIs() {
+        const now = Date.now();
+        const keys = ['gpt', 'claude', 'gemini'];
+
+        const shortVals = keys
+          .filter((k) => Boolean(PLAN_CATALOG[k].plans[state.providers[k].plan]?.hasShort))
+          .map((k) => state.providers[k].shortRemain);
+
+        const avgShort =
+          shortVals.length > 0
+            ? Math.round(shortVals.reduce((a, b) => a + b, 0) / shortVals.length)
+            : Math.round(keys.reduce((a, k) => a + state.providers[k].weeklyRemain, 0) / keys.length);
+
+        const health = getHealthMeta(avgShort);
+        document.getElementById('kpi-avg-short').textContent = `${avgShort}%`;
+        document.getElementById('kpi-avg-sub').textContent =
+          shortVals.length > 0 ? `${shortVals.length} 家开启 5h 滑动窗口` : '当前均为周 / 月周期档位';
+        const hb = document.getElementById('kpi-health-badge');
+        hb.textContent = health.label;
+        hb.className = `badge ${health.cls}`;
+        document.getElementById('kpi-avg-bar').style.width = `${avgShort}%`;
+
+        const bestKey = getRecommendedKey();
+        const bestP = state.providers[bestKey];
+        const bestHasShort = Boolean(PLAN_CATALOG[bestKey].plans[bestP.plan]?.hasShort);
+        const bestEff = getEffectiveRemain(bestKey);
+        document.getElementById('kpi-best-name').textContent = PLAN_CATALOG[bestKey].name;
+        document.getElementById('kpi-best-reason').textContent = bestHasShort
+          ? `有效余量 ${bestEff}% · 5h ${bestP.shortRemain}% / 周 ${bestP.weeklyRemain}%`
+          : `有效余量 ${bestEff}% · 无 5h 短窗口限制`;
+
+        let nearest = null;
+        for (const k of keys) {
+          const p = state.providers[k];
+          const meta = PLAN_CATALOG[k].plans[p.plan];
+          if (meta?.hasShort) {
+            const rem = Math.max(0, p.shortResetAt - now);
+            if (!nearest || rem < nearest.ms) nearest = { ms: rem, label: `${PLAN_CATALOG[k].name} · 5h 窗口` };
+          }
+          const wRem = Math.max(0, p.weeklyResetAt - now);
+          if (!nearest || wRem < nearest.ms) nearest = { ms: wRem, label: `${PLAN_CATALOG[k].name} · ${meta?.periodLabel || '每周额度'}` };
+        }
+        document.getElementById('kpi-next-countdown').textContent = nearest ? formatDurationHMS(nearest.ms) : '--:--:--';
+        document.getElementById('kpi-next-provider').textContent = nearest ? nearest.label : '暂无活跃窗口';
+
+        const enabledTargets = state.crawler.targets.filter((t) => t.enabled);
+        const changedCount = enabledTargets.filter((t) => t.changed).length;
+        const errCount = enabledTargets.filter((t) => t.status === 'error').length;
+        const pill = document.getElementById('kpi-crawler-pill');
+        if (changedCount > 0) {
+          pill.className = 'badge badge-active';
+          pill.textContent = '发现变动';
+        } else if (errCount > 0) {
+          pill.className = 'badge badge-warn';
+          pill.textContent = '部分异常';
+        } else {
+          pill.className = 'badge badge-ok';
+          pill.textContent = '在线监测';
+        }
+        document.getElementById('kpi-crawler-summary').textContent =
+          changedCount > 0 ? `${changedCount} 处官方说明变动` : `${enabledTargets.length} 个官方源正常`;
+        document.getElementById('kpi-crawler-time').textContent = `上次巡检: ${formatRelativeTime(state.crawler.lastCheckedAt)}`;
+      }
+
+      function renderProviderCards() {
+        const grid = document.getElementById('provider-cards-grid');
+        if (!grid) return;
+        const now = Date.now();
+        const bestKey = getRecommendedKey();
+        const keys = ['gpt', 'claude', 'gemini'];
+
+        grid.innerHTML = keys
+          .map((key) => {
+            const cfg = PLAN_CATALOG[key];
+            const p = state.providers[key];
+            const planMeta = cfg.plans[p.plan] || Object.values(cfg.plans)[0];
+            const effective = getEffectiveRemain(key);
+            const health = getHealthMeta(effective);
+            const isBest = key === bestKey;
+            const fillStyle = isBest ? 'var(--bar-active)' : cfg.barVar;
+
+            const planOptions = Object.entries(cfg.plans)
+              .map(([pid, meta]) => `<option value="${pid}" ${pid === p.plan ? 'selected' : ''}>${escapeHtml(meta.label)}</option>`)
+              .join('');
+
+            const shortBlock = planMeta.hasShort
+              ? `
+                <div class="stack-2" style="gap: 6px;">
+                  <div class="row-between" style="font-size: 12px;">
+                    <span style="color: var(--ink-2);">5 小时滑动窗口</span>
+                    <div class="row-wrap" style="gap: 8px;">
+                      <span data-countdown-short="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${formatShortCountdown(p.shortResetAt - now)} 后刷新</span>
+                      <span class="mono" style="font-weight: 600; color: ${isBest ? 'var(--vermilion)' : 'var(--ink)'};">${p.shortRemain}%</span>
+                    </div>
+                  </div>
+                  <div class="meter-track">
+                    <div class="meter-fill" style="width: ${p.shortRemain}%; background: ${fillStyle};"></div>
+                  </div>
+                </div>
+              `
+              : `
+                <div class="row-between" style="padding: 8px 10px; border: 1px solid var(--rule); background: var(--bg); font-size: 12px;">
+                  <span style="color: var(--ink-3);">5 小时短窗口限制</span>
+                  <span class="badge badge-ok">当前套餐免限</span>
+                </div>
+              `;
+
+            const extraHint =
+              key === 'gpt'
+                ? p.bankedResetAvailable
+                  ? '预存重置就绪 · 余量 <80% 可兑换'
+                  : '本次周期预存重置已使用'
+                : key === 'claude'
+                ? '支持 Settings > Usage 免费重置'
+                : 'AI Studio RPD 于 00:00 PT 清零';
+
+            return `
+              <article class="provider-card ${isBest ? 'is-recommended' : ''}">
+                <div class="stack-3">
+                  <div class="row-between" style="align-items: flex-start;">
+                    <div>
+                      <div class="kicker">${cfg.plateNo} · ${escapeHtml(cfg.vendor)}</div>
+                      <h3 class="serif" style="margin: 2px 0 0; font-size: 24px; font-weight: 600; line-height: 1.15; color: var(--ink);">${escapeHtml(cfg.name)}</h3>
+                      <div style="font-size: 11px; color: var(--ink-3); margin-top: 2px;">${escapeHtml(extraHint)}</div>
+                    </div>
+                    <span class="badge ${health.cls}">${health.label}</span>
+                  </div>
+
+                  <div class="stack-2" style="gap: 6px;">
+                    <select data-plan-select="${key}" class="atlas-select" aria-label="${escapeHtml(cfg.name)} 套餐档位">
+                      ${planOptions}
+                    </select>
+                    <p style="margin: 0; font-size: 12px; color: var(--ink-3); min-height: 38px; line-height: 1.55;">${escapeHtml(planMeta.desc)}</p>
+                  </div>
+
+                  <div class="stack-3" style="padding-top: 4px;">
+                    ${shortBlock}
+
+                    <div class="stack-2" style="gap: 6px;">
+                      <div class="row-between" style="font-size: 12px;">
+                        <span style="color: var(--ink-2);">${escapeHtml(planMeta.periodLabel)}</span>
+                        <div class="row-wrap" style="gap: 8px;">
+                          <span data-countdown-weekly="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置</span>
+                          <span class="mono" style="font-weight: 600;">${p.weeklyRemain}%</span>
+                        </div>
+                      </div>
+                      <div class="meter-track">
+                        <div class="meter-fill" style="width: ${p.weeklyRemain}%; background: ${fillStyle}; opacity: 0.72;"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="stack-2" style="padding-top: 12px; border-top: 1px solid var(--rule);">
+                  <div class="grid-3">
+                    <button data-action="consume5" data-provider="${key}" class="btn btn-sm mono">-5% 消耗</button>
+                    <button data-action="consume15" data-provider="${key}" class="btn btn-sm mono">-15% 冲刺</button>
+                    <button data-action="calibrate" data-provider="${key}" class="btn btn-sm">校准</button>
+                  </div>
+                  <div style="display: flex; gap: 8px;">
+                    <button data-action="reset" data-provider="${key}" class="btn ${isBest ? 'btn-vermilion' : 'btn-primary'} btn-sm" style="flex: 1;">
+                      ${escapeHtml(cfg.resetBtnLabel)}
+                    </button>
+                    <button data-action="copy-cli" data-provider="${key}" title="复制官方查询指令: ${escapeHtml(cfg.cliCmd)}" class="btn btn-sm mono">
+                      <i data-lucide="terminal" style="width:12px;height:12px;"></i>
+                      <span>${key === 'gemini' ? 'Usage' : escapeHtml(cfg.cliCmd)}</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+
+        grid.querySelectorAll('[data-plan-select]').forEach((sel) => {
+          sel.addEventListener('change', (e) => {
+            const key = e.target.getAttribute('data-plan-select');
+            state.providers[key].plan = e.target.value;
+            saveState();
+            renderAll();
+            syncMotionTargets(key);
+            showToast(`${PLAN_CATALOG[key].name} 已切换至 ${PLAN_CATALOG[key].plans[e.target.value].label}`);
+          });
+        });
+
+        grid.querySelectorAll('[data-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            handleProviderAction(btn.getAttribute('data-provider'), btn.getAttribute('data-action'));
+          });
+        });
+
+        refreshIcons();
+      }
+
+      function handleProviderAction(key, action) {
+        const p = state.providers[key];
+        const cfg = PLAN_CATALOG[key];
+        const planMeta = cfg.plans[p.plan] || Object.values(cfg.plans)[0];
+        const now = Date.now();
+
+        if (action === 'consume5' || action === 'consume15') {
+          const delta = action === 'consume5' ? 5 : 15;
+          if (planMeta.hasShort) p.shortRemain = clampPct(p.shortRemain - delta);
+          p.weeklyRemain = clampPct(p.weeklyRemain - Math.max(1, Math.round(delta * 0.45)));
+          p.lastUpdatedAt = now;
+          saveState();
+          renderAll();
+          syncMotionTargets(key);
+          return;
+        }
+
+        if (action === 'calibrate') {
+          openCalibrationDialog(key);
+          return;
+        }
+
+        if (action === 'copy-cli') {
+          copyToClipboard(cfg.cliCmd, cfg.cliLabel);
+          return;
+        }
+
+        if (action === 'reset') {
+          if (key === 'gpt') {
+            const eligibleValue = planMeta.hasShort ? Math.min(p.shortRemain, p.weeklyRemain) : p.weeklyRemain;
+            if (eligibleValue >= 80) {
+              showToast('未满足 OpenAI 官方预存重置条件：对应额度需剩余 < 80% 才可手动兑换。');
+              return;
+            }
+            if (!p.bankedResetAvailable) {
+              showToast('当前账户无可用预存重置，可在“校准”中重新勾选预存重置状态。');
+              return;
+            }
+            if (planMeta.hasShort) {
+              p.shortRemain = 100;
+              p.shortResetAt = now + 5 * 3600 * 1000;
+            }
+            p.weeklyRemain = 100;
+            p.weeklyResetAt = now + 7 * 24 * 3600 * 1000;
+            p.bankedResetAvailable = false;
+            p.lastUpdatedAt = now;
+            pushAlert({
+              provider: 'GPT / Codex',
+              name: '已兑换预存重置 (Banked reset)',
+              message: '已按官方规则校验余量 <80% 并恢复当前窗口与每周额度至 100%。',
+              matched_keywords: ['banked reset', '预存重置'],
+            });
+            saveState();
+            renderAll();
+            syncMotionTargets('gpt');
+            showToast('GPT / Codex 预存重置兑换成功，额度已恢复至 100%');
+            return;
+          }
+
+          if (key === 'claude') {
+            if (planMeta.hasShort) {
+              p.shortRemain = 100;
+              p.shortResetAt = now + 5 * 3600 * 1000;
+            }
+            p.weeklyRemain = 100;
+            p.weeklyResetAt = now + 7 * 24 * 3600 * 1000;
+            p.lastUpdatedAt = now;
+            pushAlert({
+              provider: 'Claude / Code',
+              name: '已使用官方免费重置 (Reset for free)',
+              message: 'Claude 会话与周额度已记录为 100%，请在官方 Settings > Usage 确认执行。',
+              matched_keywords: ['Reset for free'],
+            });
+            saveState();
+            renderAll();
+            syncMotionTargets('claude');
+            showToast('Claude / Code 已执行免费重置记录，额度恢复至 100%');
+            return;
+          }
+
+          if (key === 'gemini') {
+            if (planMeta.hasShort) {
+              p.shortRemain = 100;
+              p.shortResetAt = now + 5 * 3600 * 1000;
+            } else {
+              p.weeklyRemain = 100;
+              p.weeklyResetAt = now + 24 * 3600 * 1000;
+            }
+            p.lastUpdatedAt = now;
+            saveState();
+            renderAll();
+            syncMotionTargets('gemini');
+            showToast('Gemini 窗口额度已手动刷新至 100%');
+          }
+        }
+      }
+
+      // ===================== FIGURE 01 SYNC WRAPPER =====================
+      function renderChart(forcePour = false) {
+        const modeRemainBtn = document.getElementById('chart-mode-remain');
+        const modeUsedBtn = document.getElementById('chart-mode-used');
+        if (modeRemainBtn && modeUsedBtn) {
+          modeRemainBtn.classList.toggle('on', state.chartMode === 'remain');
+          modeUsedBtn.classList.toggle('on', state.chartMode === 'used');
+        }
+        syncTestTubeTargets(forcePour);
+      }
+
+      // ===================== ALERTS & CRAWLER VIEW =====================
+      function renderAlertFeeds() {
+        const alerts = state.crawler.alerts || [];
+        const overviewEl = document.getElementById('overview-alert-feed');
+        const crawlerEl = document.getElementById('crawler-alerts-list');
+
+        const renderItem = (a, compact) => {
+          const isDiff = Boolean(a.previous_hash && a.new_hash);
+          const kwHtml = (a.matched_keywords || [])
+            .slice(0, 4)
+            .map((kw) => `<span class="badge ${isDiff ? 'badge-active' : ''}" style="font-size:10px;">${escapeHtml(kw)}</span>`)
+            .join('');
+          const diffHtml = isDiff
+            ? `<div class="mono" style="font-size: 11px; margin-top: 6px; display: flex; align-items: center; gap: 6px;">
+                 <span style="text-decoration: line-through; color: var(--ink-3);">${escapeHtml(a.previous_hash)}</span>
+                 <span style="color: var(--vermilion);">→</span>
+                 <span style="color: var(--vermilion); font-weight: 600;">${escapeHtml(a.new_hash)}</span>
+               </div>`
+            : '';
+
+          return `
+            <div class="alert-item ${isDiff ? 'is-diff' : ''}">
+              <div class="row-between">
+                <strong style="font-size: 12px; color: ${isDiff ? 'var(--vermilion)' : 'var(--ink)'};">${escapeHtml(a.provider || '系统')} · ${escapeHtml(a.name || '')}</strong>
+                <span class="mono" style="font-size: 10.5px; color: var(--ink-3);">${formatRelativeTime(a.detected_at)}</span>
+              </div>
+              <p style="margin: 4px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.55;">${escapeHtml(a.message || '')}</p>
+              ${diffHtml}
+              ${!compact && kwHtml ? `<div class="row-wrap" style="margin-top: 8px; gap: 4px;">${kwHtml}</div>` : ''}
+            </div>
+          `;
+        };
+
+        const emptyHtml = '<div style="font-size: 12px; color: var(--ink-3); padding: 24px 0; text-align: center;">暂无官方变动告警记录</div>';
+        if (overviewEl) overviewEl.innerHTML = alerts.length ? alerts.slice(0, 5).map((a) => renderItem(a, true)).join('') : emptyHtml;
+        if (crawlerEl) crawlerEl.innerHTML = alerts.length ? alerts.slice(0, 12).map((a) => renderItem(a, false)).join('') : emptyHtml;
+      }
+
+      function renderCrawlerView() {
+        const intervalSel = document.getElementById('cfg-interval');
+        const webhookInput = document.getElementById('cfg-webhook');
+        if (intervalSel) intervalSel.value = String(state.crawler.intervalMins || 15);
+        if (webhookInput && document.activeElement !== webhookInput) webhookInput.value = state.crawler.webhookUrl || '';
+
+        const tagsEl = document.getElementById('keyword-tags');
+        if (tagsEl) {
+          tagsEl.innerHTML = state.crawler.keywords
+            .map(
+              (kw, idx) => `
+                <span class="kw-chip">
+                  <span>${escapeHtml(kw)}</span>
+                  <button data-remove-kw="${idx}" aria-label="删除关键词 ${escapeHtml(kw)}">&times;</button>
+                </span>
+              `
+            )
+            .join('');
+          tagsEl.querySelectorAll('[data-remove-kw]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.crawler.keywords.splice(Number(btn.getAttribute('data-remove-kw')), 1);
+              saveState();
+              renderCrawlerView();
+            });
+          });
+        }
+
+        const targetsEl = document.getElementById('crawler-targets-list');
+        const activeCountEl = document.getElementById('crawler-active-count');
+        const enabledCount = state.crawler.targets.filter((t) => t.enabled).length;
+        if (activeCountEl) activeCountEl.textContent = `已启用 ${enabledCount} / ${state.crawler.targets.length}`;
+
+        if (targetsEl) {
+          targetsEl.innerHTML = state.crawler.targets
+            .map((t) => {
+              const statusBadge = t.changed
+                ? '<span class="badge badge-active">指纹变动 DIFF</span>'
+                : t.status === 'error'
+                ? '<span class="badge badge-warn">请求异常</span>'
+                : '<span class="badge badge-ok">正常</span>';
+
+              const kwChips = (t.matched_keywords || [])
+                .map((k) => `<span class="badge ${t.changed ? 'badge-active' : ''}" style="font-size: 10px;">${escapeHtml(k)}</span>`)
+                .join('');
+
+              const hashDiff = t.changed && t.previous_hash
+                ? `<span style="text-decoration: line-through; color: var(--ink-3);">${escapeHtml(t.previous_hash)}</span> <span style="color: var(--vermilion);">→</span> <strong style="color: var(--vermilion);">${escapeHtml(t.hash || '—')}</strong>`
+                : `<span>${escapeHtml(t.hash || '未采样')}</span>`;
+
+              return `
+                <div class="source-row ${t.enabled ? '' : 'is-paused'}">
+                  <div style="display: flex; align-items: flex-start; gap: 10px; flex: 1 1 320px; min-inline-size: 0;">
+                    <input type="checkbox" data-toggle-target="${escapeHtml(t.id)}" ${t.enabled ? 'checked' : ''} style="margin-top: 4px; accent-color: var(--vermilion); cursor: pointer;" />
+                    <div style="min-inline-size: 0; flex: 1;">
+                      <div class="row-wrap" style="gap: 8px;">
+                        <strong style="font-size: 13px; color: var(--ink);">${escapeHtml(t.name)}</strong>
+                        <span class="kicker">${escapeHtml(t.provider)}</span>
+                        ${statusBadge}
+                      </div>
+                      <a href="${escapeHtml(t.url)}" target="_blank" rel="noopener" class="mono" style="display: block; font-size: 11px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px;">${escapeHtml(t.url)}</a>
+                      ${kwChips ? `<div class="row-wrap" style="margin-top: 6px; gap: 4px;">${kwChips}</div>` : ''}
+                    </div>
+                  </div>
+                  <div class="mono" style="text-align: right; font-size: 11px; flex-shrink: 0;">
+                    <div>SHA-256: ${hashDiff}</div>
+                    <div style="color: var(--ink-3); margin-top: 2px;">HTTP ${t.http_status || '--'} · ${formatRelativeTime(t.checked_at)}</div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          targetsEl.querySelectorAll('[data-toggle-target]').forEach((cb) => {
+            cb.addEventListener('change', () => {
+              const target = state.crawler.targets.find((x) => x.id === cb.getAttribute('data-toggle-target'));
+              if (target) {
+                target.enabled = cb.checked;
+                saveState();
+                renderCrawlerView();
+                renderKPIs();
+              }
+            });
+          });
+        }
+
+        renderAlertFeeds();
+      }
+
+      // ===================== CRAWLER & SYNC LOGIC =====================
+      function pushAlert(alert) {
+        const record = {
+          id: alert.id || `alert-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
+          provider: alert.provider || '官方监控',
+          name: alert.name || '状态更新',
+          url: alert.url || '',
+          previous_hash: alert.previous_hash || '',
+          new_hash: alert.new_hash || '',
+          matched_keywords: alert.matched_keywords || [],
+          detected_at: alert.detected_at || new Date().toISOString(),
+          message: alert.message || '',
+        };
+        state.crawler.alerts = [record, ...(state.crawler.alerts || [])].slice(0, 50);
+      }
+
+      function applyCrawlerPayload(data, notifyChanges = true) {
+        if (!data || !Array.isArray(data.targets)) return false;
+        const incomingById = new Map(data.targets.map((t) => [t.id, t]));
+        let newDiffs = 0;
+
+        state.crawler.targets = state.crawler.targets.map((existing) => {
+          const inc = incomingById.get(existing.id);
+          if (!inc) return existing;
+          const prevHash = existing.hash;
+          const changed = Boolean(inc.changed || (prevHash && inc.hash && prevHash !== inc.hash));
+          if (changed) newDiffs += 1;
+          return {
+            ...existing,
+            http_status: inc.http_status ?? existing.http_status,
+            previous_hash: changed ? inc.previous_hash || prevHash : existing.previous_hash,
+            hash: inc.hash || existing.hash,
+            matched_keywords: Array.isArray(inc.matched_keywords) ? inc.matched_keywords : existing.matched_keywords,
+            status: inc.status || (changed ? 'changed' : 'ok'),
+            changed,
+            checked_at: inc.checked_at || data.generated_at || new Date().toISOString(),
+          };
+        });
+
+        for (const inc of data.targets) {
+          if (!state.crawler.targets.some((t) => t.id === inc.id)) {
+            state.crawler.targets.push({ ...inc, enabled: true });
+          }
+        }
+
+        if (Array.isArray(data.alerts) && data.alerts.length > 0) {
+          const existingIds = new Set((state.crawler.alerts || []).map((a) => a.id || `${a.target_id}-${a.new_hash}`));
+          const fresh = data.alerts.filter((a) => !existingIds.has(a.id || `${a.target_id}-${a.new_hash}`));
+          if (fresh.length > 0) {
+            state.crawler.alerts = [...fresh, ...(state.crawler.alerts || [])].slice(0, 50);
+            if (state.activeTab !== 'crawler') state.unreadAlerts += fresh.length;
+          }
+        }
+
+        state.crawler.lastCheckedAt = data.generated_at || new Date().toISOString();
+        saveState();
+        renderAll();
+        if (notifyChanges && newDiffs > 0) showToast(`检测到 ${newDiffs} 个官方说明页指纹变动！`);
+        return true;
+      }
+
+      function applyLiveSyncPayload(payload, sourceLabel) {
+        if (!payload || typeof payload !== 'object') return false;
+        const now = Date.now();
+        let updatedCount = 0;
+
+        if (payload.providers && typeof payload.providers === 'object') {
+          for (const key of ['gpt', 'claude', 'gemini']) {
+            const incoming = payload.providers[key];
+            if (!incoming || typeof incoming !== 'object') continue;
+            const target = state.providers[key];
+            if (typeof incoming.shortRemain === 'number') {
+              target.shortRemain = clampPct(incoming.shortRemain);
+              updatedCount += 1;
+            }
+            if (typeof incoming.weeklyRemain === 'number') {
+              target.weeklyRemain = clampPct(incoming.weeklyRemain);
+              updatedCount += 1;
+            }
+            if (typeof incoming.shortResetMins === 'number' && incoming.shortResetMins > 0) {
+              target.shortResetAt = now + incoming.shortResetMins * 60 * 1000;
+            }
+            if (typeof incoming.weeklyResetHours === 'number' && incoming.weeklyResetHours > 0) {
+              target.weeklyResetAt = now + incoming.weeklyResetHours * 3600 * 1000;
+            }
+            if (typeof incoming.plan === 'string' && PLAN_CATALOG[key].plans[incoming.plan]) {
+              target.plan = incoming.plan;
+            }
+            target.lastUpdatedAt = now;
+          }
+        }
+
+        if (payload.crawler && Array.isArray(payload.crawler.targets)) {
+          applyCrawlerPayload(payload.crawler, false);
+        }
+
+        const src = payload.source || sourceLabel || 'live_sync';
+        if (src === 'desktop_sync_server') state.syncMeta.serverConnected = true;
+        else if (src === 'chrome_extension') state.syncMeta.extensionConnected = true;
+        state.syncMeta.source = src;
+        state.syncMeta.lastSyncedAt = payload.synced_at || new Date().toISOString();
+
+        saveState();
+        renderAll();
+        syncMotionTargets('claude');
+        return updatedCount > 0 || Boolean(payload.crawler);
+      }
+
+      async function runCrawlNow(triggerBtn) {
+        const enabledIds = state.crawler.targets.filter((t) => t.enabled).map((t) => t.id);
+        if (enabledIds.length === 0) {
+          showToast('请至少勾选启用一个官方监测源');
+          return;
+        }
+        if (triggerBtn) triggerBtn.disabled = true;
+
+        try {
+          if (window.location.protocol.startsWith('http')) {
+            try {
+              const resp = await fetch('/api/crawler/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  webhook: state.crawler.webhookUrl,
+                  keywords: state.crawler.keywords,
+                  target_ids: enabledIds,
+                  include_claude: enabledIds.some((id) => id.startsWith('claude-')),
+                }),
+              });
+              if (resp.ok) {
+                const data = await resp.json();
+                state.syncMeta.serverConnected = true;
+                applyCrawlerPayload(data, true);
+                showToast(`巡检完成，已核验 ${data.targets?.length || 0} 个官方页面`);
+                return;
+              }
+            } catch (_err) { /* fallback */ }
+          }
+
+          const nowIso = new Date().toISOString();
+          state.crawler.targets.forEach((t) => {
+            if (t.enabled) {
+              t.checked_at = nowIso;
+              if (!t.status) t.status = 'ok';
+            }
+          });
+          state.crawler.lastCheckedAt = nowIso;
+          saveState();
+          renderAll();
+          showToast('已完成本地状态核验（启动 desktop_sync_server.py 可执行实时穿透抓取）');
+        } finally {
+          if (triggerBtn) triggerBtn.disabled = false;
+        }
+      }
+
+      function simulateOfficialResetAlert() {
+        const target = state.crawler.targets.find((t) => t.id === 'openai-codex-resets') || state.crawler.targets[0];
+        if (!target) return;
+        const oldHash = target.hash || 'a7f3c91d4e0b2281';
+        const newHash = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+        const nowIso = new Date().toISOString();
+
+        target.previous_hash = oldHash;
+        target.hash = newHash;
+        target.changed = true;
+        target.status = 'changed';
+        target.checked_at = nowIso;
+        target.matched_keywords = Array.from(new Set([...(target.matched_keywords || []), 'global reset', '全局重置']));
+
+        pushAlert({
+          provider: target.provider,
+          name: `${target.name}（演练）`,
+          url: target.url,
+          previous_hash: oldHash,
+          new_hash: newHash,
+          matched_keywords: ['global reset', '全局重置', '预存重置'],
+          detected_at: nowIso,
+          message: `模拟捕获官方全局重置公告更新：SHA-256 指纹已变更 (${oldHash} → ${newHash})，已以朱红标示 Diff 与未读红点。`,
+        });
+
+        state.crawler.lastCheckedAt = nowIso;
+        if (state.activeTab !== 'crawler') state.unreadAlerts += 1;
+        saveState();
+        renderAll();
+        showToast('已触发官方重置公告模拟告警与 SHA-256 Diff 标记');
+      }
+
+      async function testWebhookNow() {
+        const input = document.getElementById('cfg-webhook');
+        const url = (state.crawler.webhookUrl || '').trim();
+        if (!url) {
+          showToast('请先填写 Webhook 地址');
+          return;
+        }
+        if (input && !input.checkValidity()) {
+          showToast('Webhook URL 格式无效，请以 https:// 开头');
+          return;
+        }
+        if (window.location.protocol.startsWith('http')) {
+          try {
+            const resp = await fetch('/api/crawler/test-webhook', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ webhook: url }),
+            });
+            const result = await resp.json();
+            showToast(result.ok ? `Webhook 测试推送成功 (${result.detail})` : `Webhook 推送失败: ${result.detail}`);
+            return;
+          } catch (_err) { /* fallback */ }
+        }
+        showToast('静态页直连 Webhook 受 CORS 限制，请通过本地同步服务或 CLI --test-webhook 测试');
+      }
+
+      async function pullServerSyncNow() {
+        if (!window.location.protocol.startsWith('http')) {
+          showToast('请启动 desktop_sync_server.py 并访问 http://127.0.0.1:8787/');
+          return;
+        }
+        try {
+          const resp = await fetch('/api/live-sync', { cache: 'no-store' });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+          if (data && data.type === 'VIBEQUOTA_LIVE_SYNC') {
+            state.syncMeta.serverConnected = true;
+            applyLiveSyncPayload(data.payload, 'desktop_sync_server');
+            showToast('已从本地后台同步服务拉取最新数据');
+          }
+        } catch (_err) {
+          showToast('无法连接到 /api/live-sync，请确认 desktop_sync_server.py 正在运行');
+        }
+      }
+
+      // ===================== NATIVE <dialog> CALIBRATION =====================
+      function openCalibrationDialog(key) {
+        activeModalProvider = key;
+        const p = state.providers[key];
+        const cfg = PLAN_CATALOG[key];
+        const planMeta = cfg.plans[p.plan] || Object.values(cfg.plans)[0];
+        const now = Date.now();
+
+        document.getElementById('modal-title').textContent = `校准 ${cfg.name} (${planMeta.label})`;
+        document.getElementById('modal-short-group').classList.toggle('hidden', !planMeta.hasShort);
+        document.getElementById('modal-weekly-label').textContent = `${planMeta.periodLabel}剩余比例`;
+        document.getElementById('modal-banked-group').classList.toggle('hidden', key !== 'gpt');
+
+        document.getElementById('modal-short-range').value = String(p.shortRemain);
+        document.getElementById('modal-short-val').textContent = `${p.shortRemain}%`;
+        document.getElementById('modal-short-mins').value = String(Math.max(1, Math.round((p.shortResetAt - now) / 60000)));
+
+        document.getElementById('modal-weekly-range').value = String(p.weeklyRemain);
+        document.getElementById('modal-weekly-val').textContent = `${p.weeklyRemain}%`;
+        document.getElementById('modal-weekly-hours').value = String(Math.max(1, Math.round((p.weeklyResetAt - now) / 3600000)));
+        document.getElementById('modal-banked-check').checked = Boolean(p.bankedResetAvailable);
+
+        const dlg = document.getElementById('calibration-dialog');
+        if (dlg && typeof dlg.showModal === 'function') {
+          dlg.showModal();
+          renderAllMotionPlates(performance.now(), 0);
+        }
+      }
+
+      function handleCalibrationDialogClose() {
+        const dlg = document.getElementById('calibration-dialog');
+        if (!dlg || dlg.returnValue !== 'save' || !activeModalProvider) {
+          activeModalProvider = null;
+          return;
+        }
+        const key = activeModalProvider;
+        const p = state.providers[key];
+        const now = Date.now();
+
+        p.shortRemain = clampPct(document.getElementById('modal-short-range').value);
+        p.weeklyRemain = clampPct(document.getElementById('modal-weekly-range').value);
+        const sMins = Math.max(1, parseInt(document.getElementById('modal-short-mins').value, 10) || 60);
+        const wHours = Math.max(1, parseInt(document.getElementById('modal-weekly-hours').value, 10) || 24);
+        p.shortResetAt = now + sMins * 60 * 1000;
+        p.weeklyResetAt = now + wHours * 3600 * 1000;
+        if (key === 'gpt') p.bankedResetAvailable = document.getElementById('modal-banked-check').checked;
+        p.lastUpdatedAt = now;
+
+        activeModalProvider = null;
+        saveState();
+        renderAll();
+        syncMotionTargets(key);
+        showToast(`${PLAN_CATALOG[key].name} 参数校准已保存`);
+      }
+
+      // ===================== IMPORT / EXPORT =====================
+      function importJsonObject(obj) {
+        if (!obj || typeof obj !== 'object') {
+          showToast('JSON 格式无效，请检查内容');
+          return;
+        }
+        if (obj.type === 'VIBEQUOTA_LIVE_SYNC' && obj.payload) {
+          applyLiveSyncPayload(obj.payload, 'json_import');
+          showToast('已导入自动校准同步文件 (VIBEQUOTA_LIVE_SYNC)');
+          return;
+        }
+        if (Array.isArray(obj.targets)) {
+          applyCrawlerPayload(obj, true);
+          showToast(`已导入官方爬虫状态 (${obj.targets.length} 个监测源)`);
+          return;
+        }
+        if (obj.providers && obj.crawler) {
+          const def = buildDefaultState();
+          state = { ...def, ...obj, syncMeta: { ...def.syncMeta, ...(obj.syncMeta || {}) } };
+          saveState();
+          applyTheme();
+          renderAll();
+          showToast('已恢复 VibeQuota 看板完整备份');
+          return;
+        }
+        if (obj.providers) {
+          applyLiveSyncPayload({ providers: obj.providers }, 'json_import');
+          showToast('已导入三家平台额度数据');
+          return;
+        }
+        showToast('未识别的 JSON 结构，支持 crawler_status.json / vibequota_web_sync.json / 看板备份');
+      }
+
+      function exportFullBackup() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `vibequota_backup_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('已导出 VibeQuota 完整备份 JSON');
+      }
+
+      async function initScriptPreview() {
+        const pre = document.getElementById('script-preview-code');
+        if (!pre) return;
+        pre.textContent = loadedScriptSource;
+
+        if (window.location.protocol.startsWith('http')) {
+          try {
+            const resp = await fetch('/monitor_resets.py', { cache: 'no-store' });
+            if (resp.ok) {
+              const txt = await resp.text();
+              if (txt && txt.includes('monitor_resets')) {
+                loadedScriptSource = txt;
+                pre.textContent = txt;
+              }
+            }
+          } catch (_err) { /* keep embedded fallback */ }
+        }
+      }
+
+      // ===================== REALTIME 1s TICKER =====================
+      function tickCountdowns() {
+        const now = Date.now();
+        const pt = getPacificMidnightInfo();
+        const ptCd = document.getElementById('gemini-pt-countdown');
+        const ptClk = document.getElementById('gemini-pt-clock');
+        const ptTz = document.getElementById('pt-tz-badge');
+        if (ptCd) ptCd.textContent = pt.countdown;
+        if (ptClk) ptClk.textContent = `太平洋时间 ${pt.clock}`;
+        if (ptTz) ptTz.textContent = pt.tz;
+
+        let autoRefreshed = false;
+        for (const key of ['gpt', 'claude', 'gemini']) {
+          const p = state.providers[key];
+          if (p.shortResetAt <= now) {
+            p.shortResetAt = now + 5 * 3600 * 1000;
+            p.shortRemain = 100;
+            autoRefreshed = true;
+          }
+          if (p.weeklyResetAt <= now) {
+            p.weeklyResetAt = now + 7 * 24 * 3600 * 1000;
+            p.weeklyRemain = 100;
+            autoRefreshed = true;
+          }
+          const shortEl = document.querySelector(`[data-countdown-short="${key}"]`);
+          if (shortEl) shortEl.textContent = `${formatShortCountdown(p.shortResetAt - now)} 后刷新`;
+          const weeklyEl = document.querySelector(`[data-countdown-weekly="${key}"]`);
+          if (weeklyEl) weeklyEl.textContent = `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置`;
+        }
+
+        if (autoRefreshed) {
+          saveState();
+          renderAll();
+          return;
+        }
+
+        let nearest = null;
+        for (const key of ['gpt', 'claude', 'gemini']) {
+          const p = state.providers[key];
+          const meta = PLAN_CATALOG[key].plans[p.plan];
+          if (meta?.hasShort) {
+            const rem = Math.max(0, p.shortResetAt - now);
+            if (!nearest || rem < nearest.ms) nearest = { ms: rem, label: `${PLAN_CATALOG[key].name} · 5h 窗口` };
+          }
+          const wRem = Math.max(0, p.weeklyResetAt - now);
+          if (!nearest || wRem < nearest.ms) nearest = { ms: wRem, label: `${PLAN_CATALOG[key].name} · ${meta?.periodLabel || '每周额度'}` };
+        }
+        const kpiCd = document.getElementById('kpi-next-countdown');
+        const kpiProv = document.getElementById('kpi-next-provider');
+        if (kpiCd && nearest) kpiCd.textContent = formatDurationHMS(nearest.ms);
+        if (kpiProv && nearest) kpiProv.textContent = nearest.label;
+      }
+
+      function refreshIcons() {
+        if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+          lucide.createIcons();
+        }
+      }
+
+      function renderAll() {
+        renderTabs();
+        renderSyncIndicators();
+        renderKPIs();
+        renderProviderCards();
+        renderAlertFeeds();
+        renderCrawlerView();
+        renderChart();
+        tickCountdowns();
+        refreshIcons();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('[data-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        document.getElementById('header-sync-pill')?.addEventListener('click', () => switchTab('sync'));
+        document.getElementById('btn-goto-crawler')?.addEventListener('click', () => switchTab('crawler'));
+
+        document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
+          state.theme = state.theme === 'olive' ? 'atlas' : 'olive';
+          saveState();
+          applyTheme();
+          showToast(state.theme === 'olive' ? '已切换至近黑橄榄 × 暖奶油暗色境' : '已切换至米白图纸日间境');
+        });
+
+        // Motion Toggle & Tweakpane-style Parameter Sliders
+        document.getElementById('btn-motion-toggle')?.addEventListener('click', () => {
+          state.motionEnabled = !state.motionEnabled;
+          saveState();
+          applyMotionToggleUI();
+          showToast(state.motionEnabled ? '已恢复 Canvas 数据驱动动效' : '已切换至静帧图纸模式（静帧仍可读）');
+        });
+        document.getElementById('param-ease-dur')?.addEventListener('input', (e) => {
+          state.motionParams.easeDur = parseInt(e.target.value, 10) || 650;
+          document.getElementById('param-ease-dur-val').textContent = `${state.motionParams.easeDur}ms`;
+          saveState();
+        });
+        document.getElementById('param-pin-dt')?.addEventListener('input', (e) => {
+          state.motionParams.pinDt = parseInt(e.target.value, 10) || 45;
+          document.getElementById('param-pin-dt-val').textContent = `${state.motionParams.pinDt}ms`;
+          saveState();
+          triggerPinRipple('claude');
+        });
+        document.getElementById('param-field-spd')?.addEventListener('input', (e) => {
+          state.motionParams.fieldSpeed = parseFloat(e.target.value) || 1.1;
+          document.getElementById('param-field-spd-val').textContent = `${state.motionParams.fieldSpeed.toFixed(1)}x`;
+          saveState();
+        });
+        document.getElementById('btn-trigger-ripple')?.addEventListener('click', () => {
+          triggerPinRipple(getRecommendedKey());
+        });
+        document.getElementById('canvas-pin-field')?.addEventListener('click', (e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          const rx = (e.clientX - rect.left) / rect.width;
+          const ry = (e.clientY - rect.top) / rect.height;
+          triggerPinRipple({ ox: rx * 8, oy: ry * 4 });
+        });
+        window.addEventListener('resize', () => renderAllMotionPlates(performance.now(), 0));
+
+        ['btn-quick-sync', 'btn-mobile-sync', 'btn-run-crawl'].forEach((id) => {
+          const btn = document.getElementById(id);
+          btn?.addEventListener('click', () => runCrawlNow(btn));
+        });
+        document.getElementById('btn-simulate-reset')?.addEventListener('click', simulateOfficialResetAlert);
+
+        document.getElementById('chart-mode-remain')?.addEventListener('click', () => {
+          state.chartMode = 'remain';
+          saveState();
+          renderChart(true);
+        });
+        document.getElementById('chart-mode-used')?.addEventListener('click', () => {
+          state.chartMode = 'used';
+          saveState();
+          renderChart(true);
+        });
+        document.getElementById('btn-replay-pour')?.addEventListener('click', () => {
+          if (!state.motionEnabled) {
+            state.motionEnabled = true;
+            saveState();
+            applyMotionToggleUI();
+          }
+          renderChart(true);
+        });
+
+        // Test-tube hover tooltip + click-to-pour interaction
+        const tubeCanvas = document.getElementById('quota-chart');
+        tubeCanvas?.addEventListener('mousemove', (e) => {
+          const rect = tubeCanvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left;
+          const my = e.clientY - rect.top;
+          let found = -1;
+          for (const t of tubeState.tubes) {
+            if (t.rect && mx >= t.rect.x - 4 && mx <= t.rect.x + t.rect.w + 4 && my >= t.rect.y - 8 && my <= t.rect.y + t.rect.h + 4) {
+              found = t.idx;
+              break;
+            }
+          }
+          if (found !== tubeState.hoverIdx) {
+            tubeState.hoverIdx = found;
+            if (found >= 0) {
+              tubeState.tubes[found].sloshVel += 10;
+              tubeCanvas.style.cursor = 'pointer';
+            } else {
+              tubeCanvas.style.cursor = 'default';
+            }
+            if (!state.motionEnabled) drawTestTubeChart(0, getAtlasPalette());
+          }
+        });
+        tubeCanvas?.addEventListener('mouseleave', () => {
+          tubeState.hoverIdx = -1;
+          tubeCanvas.style.cursor = 'default';
+          if (!state.motionEnabled) drawTestTubeChart(0, getAtlasPalette());
+        });
+        tubeCanvas?.addEventListener('click', () => {
+          if (tubeState.hoverIdx >= 0) {
+            const t = tubeState.tubes[tubeState.hoverIdx];
+            t.current = 0;
+            t.pourDelay = 0;
+            t.pouring = 1;
+            t.slosh = 5;
+            if (!state.motionEnabled) {
+              state.motionEnabled = true;
+              saveState();
+              applyMotionToggleUI();
+            }
+          } else {
+            renderChart(true);
+          }
+        });
+
+        document.getElementById('cfg-interval')?.addEventListener('change', (e) => {
+          state.crawler.intervalMins = parseInt(e.target.value, 10) || 15;
+          saveState();
+          showToast(`巡检周期已设为每 ${state.crawler.intervalMins} 分钟`);
+        });
+        document.getElementById('cfg-webhook')?.addEventListener('change', (e) => {
+          state.crawler.webhookUrl = e.target.value.trim();
+          saveState();
+        });
+        document.getElementById('btn-test-webhook')?.addEventListener('click', testWebhookNow);
+
+        const addKw = () => {
+          const inp = document.getElementById('input-new-keyword');
+          const val = (inp?.value || '').trim();
+          if (!val) return;
+          if (!state.crawler.keywords.includes(val)) {
+            state.crawler.keywords.push(val);
+            saveState();
+            renderCrawlerView();
+          }
+          inp.value = '';
+        };
+        document.getElementById('btn-add-keyword')?.addEventListener('click', addKw);
+        document.getElementById('input-new-keyword')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addKw();
+          }
+        });
+        document.getElementById('btn-clear-alerts')?.addEventListener('click', () => {
+          state.unreadAlerts = 0;
+          state.crawler.targets.forEach((t) => {
+            t.changed = false;
+            if (t.status === 'changed') t.status = 'ok';
+          });
+          saveState();
+          renderAll();
+          showToast('已标记全部变动告警为已读');
+        });
+
+        document.getElementById('btn-pull-server-sync')?.addEventListener('click', pullServerSyncNow);
+        document.getElementById('btn-simulate-postmessage')?.addEventListener('click', () => {
+          window.postMessage(
+            {
+              type: 'VIBEQUOTA_LIVE_SYNC',
+              payload: {
+                source: 'live_sync_test',
+                synced_at: new Date().toISOString(),
+                providers: {
+                  gpt: { shortRemain: 74, weeklyRemain: 68, shortResetMins: 185, weeklyResetHours: 112 },
+                  claude: { shortRemain: 88, weeklyRemain: 79, shortResetMins: 240, weeklyResetHours: 96 },
+                  gemini: { shortRemain: 95, weeklyRemain: 90, shortResetMins: 280, weeklyResetHours: 132 },
+                },
+              },
+            },
+            '*'
+          );
+        });
+
+        document.getElementById('input-import-file')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              importJsonObject(JSON.parse(String(reader.result || '{}')));
+            } catch (_err) {
+              showToast('文件不是合法的 JSON 格式');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btn-import-paste')?.addEventListener('click', () => {
+          const ta = document.getElementById('textarea-import-json');
+          const raw = (ta?.value || '').trim();
+          if (!raw) {
+            showToast('请先粘贴 JSON 内容');
+            return;
+          }
+          try {
+            importJsonObject(JSON.parse(raw));
+            ta.value = '';
+          } catch (_err) {
+            showToast('粘贴内容无法解析为 JSON，请检查语法');
+          }
+        });
+
+        document.getElementById('btn-export-backup')?.addEventListener('click', exportFullBackup);
+        document.getElementById('btn-reset-demo')?.addEventListener('click', () => {
+          localStorage.removeItem(STORAGE_KEY);
+          state = buildDefaultState();
+          saveState();
+          applyTheme();
+          renderAll();
+          showToast('已恢复默认示例数据');
+        });
+
+        document.getElementById('btn-copy-script')?.addEventListener('click', () => {
+          copyToClipboard(loadedScriptSource, 'monitor_resets.py');
+        });
+        document.getElementById('btn-download-script')?.addEventListener('click', () => {
+          const blob = new Blob([loadedScriptSource], { type: 'text/x-python;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'monitor_resets.py';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('已开始下载 monitor_resets.py');
+        });
+
+        // Native <dialog> close + slider live feedback
+        const dlg = document.getElementById('calibration-dialog');
+        dlg?.addEventListener('close', handleCalibrationDialogClose);
+        dlg?.addEventListener('click', (e) => {
+          if (e.target === dlg) dlg.close('cancel');
+        });
+        document.getElementById('modal-short-range')?.addEventListener('input', (e) => {
+          document.getElementById('modal-short-val').textContent = `${e.target.value}%`;
+          if (!state.motionEnabled) drawParameterGear(0, getAtlasPalette());
+        });
+        document.getElementById('modal-weekly-range')?.addEventListener('input', (e) => {
+          document.getElementById('modal-weekly-val').textContent = `${e.target.value}%`;
+          if (!state.motionEnabled) drawParameterGear(0, getAtlasPalette());
+        });
+        document.getElementById('modal-short-mins')?.addEventListener('input', () => {
+          if (!state.motionEnabled) drawParameterGear(0, getAtlasPalette());
+        });
+
+        // Global VIBEQUOTA_LIVE_SYNC postMessage bridge
+        window.addEventListener('message', (event) => {
+          if (event.source !== window || !event.data || typeof event.data !== 'object') return;
+          if (event.data.type === 'VIBEQUOTA_EXTENSION_READY') {
+            state.syncMeta.extensionConnected = true;
+            renderSyncIndicators();
+            return;
+          }
+          if (event.data.type === 'VIBEQUOTA_LIVE_SYNC' && event.data.payload) {
+            const changed = applyLiveSyncPayload(event.data.payload, event.data.payload.source || 'postMessage');
+            if (changed && event.data.payload.source === 'live_sync_test') {
+              showToast('VIBEQUOTA_LIVE_SYNC 自动校准桥接测试成功，三家额度已更新！');
+            }
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        if (window.__VIBEQUOTA_LOCAL_SERVER__) state.syncMeta.serverConnected = true;
+        applyTheme();
+        bindEvents();
+        renderAll();
+        syncMotionTargets();
+        applyMotionToggleUI();
+        initScriptPreview();
+        window.postMessage({ type: 'VIBEQUOTA_PING_EXTENSION' }, '*');
+        setInterval(tickCountdowns, 1000);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "VibeQuota Web Sync",
+  "version": "1.0.0",
+  "description": "零密码自动采集 ChatGPT / Claude / Gemini 网页端真实额度与倒计时，并实时推送至 VibeQuota 看板。",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://chatgpt.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": [
+        "content_scraper.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://127.0.0.1/*",
+        "http://localhost/*",
+        "file://*/*index.html*",
+        "https://theshyocean.github.io/*"
+      ],
+      "js": [
+        "dashboard_bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "VibeQuota 网页端自动采集",
+    "default_popup": "popup.html"
+  }
+}

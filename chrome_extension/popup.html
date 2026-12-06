@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VibeQuota Web Sync</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 340px;
+      background: #F5F1E8;
+      color: #1A1916;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .atlas-bar {
+      height: 2px;
+      width: 100%;
+      background: linear-gradient(90deg, #1A1916 0%, #1A1916 74%, #C83E2B 74%, #C83E2B 100%);
+    }
+    .wrap { padding: 16px; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #1A1916;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 600;
+      font-size: 18px;
+    }
+    .dot-vermilion {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #C83E2B;
+    }
+    .badge {
+      font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #EFE9DC;
+      border: 1px solid #9E9686;
+      color: #4A4740;
+    }
+    .card {
+      background: #FAF7F0;
+      border: 1px solid #D6CEBE;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid #E5DEC9;
+    }
+    .row:last-child { border-bottom: none; }
+    .provider-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 500;
+      color: #1A1916;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    .dot-gpt { background: #263830; }
+    .dot-claude { background: #5A4636; }
+    .dot-gemini { background: #C83E2B; }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: #4A4740;
+    }
+    .actions { display: flex; flex-direction: column; gap: 8px; }
+    button {
+      width: 100%;
+      border: 1px solid #9E9686;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 170ms ease, opacity 170ms ease;
+    }
+    .btn-primary {
+      background: #1A1916;
+      border-color: #1A1916;
+      color: #FAF7F0;
+    }
+    .btn-primary:hover { opacity: 0.88; }
+    .btn-secondary {
+      background: #FAF7F0;
+      color: #1A1916;
+    }
+    .btn-secondary:hover {
+      background: #EFE9DC;
+      border-color: #1A1916;
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .status {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: #706B61;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="atlas-bar"></div>
+  <div class="wrap">
+    <div class="header">
+      <div class="brand"><span class="dot-vermilion"></span>VibeQuota</div>
+      <span class="badge">MV3 SYNC</span>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div class="provider-name"><span class="dot dot-gpt"></span>GPT / Codex</div>
+        <div class="mono" id="val-gpt">未采集</div>
+      </div>
+      <div class="row">
+        <div class="provider-name"><span class="dot dot-claude"></span>Claude / Code</div>
+        <div class="mono" id="val-claude">未采集</div>
+      </div>
+      <div class="row">
+        <div class="provider-name"><span class="dot dot-gemini"></span>Gemini / API</div>
+        <div class="mono" id="val-gemini">未采集</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="btn-open-all" class="btn-primary">一键打开三家 Usage 页采集</button>
+      <div class="btn-row">
+        <button id="btn-scan-open" class="btn-secondary">扫描已开标签</button>
+        <button id="btn-export" class="btn-secondary">导出同步 JSON</button>
+      </div>
+    </div>
+
+    <div class="status" id="status-line">等待采集或自动同步至本地 VibeQuota 看板...</div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Playwright persistent login session (never commit credentials/cookies)
+browser_profile/
+
+# Runtime state files
+crawler_status.json
+live_quota_state.json
+
+# Chrome extension private signing key & local packed artifact (never commit!)
+*.pem
+*.crx
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store

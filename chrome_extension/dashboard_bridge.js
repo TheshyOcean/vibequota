@@ -1,0 +1,59 @@
+(() => {
+  const STORAGE_KEY = 'vibequota_sync_data';
+
+  function isVibeQuotaPage() {
+    return Boolean(
+      document.getElementById('vibequota-app') ||
+      (document.title && document.title.toLowerCase().includes('vibequota'))
+    );
+  }
+
+  function emitToDashboard(syncData) {
+    if (!isVibeQuotaPage()) return;
+    if (!syncData || !syncData.providers || Object.keys(syncData.providers).length === 0) {
+      window.postMessage(
+        {
+          type: 'VIBEQUOTA_EXTENSION_READY',
+          payload: { source: 'chrome_extension', synced_at: syncData?.updatedAt || null },
+        },
+        '*'
+      );
+      return;
+    }
+
+    window.postMessage(
+      {
+        type: 'VIBEQUOTA_LIVE_SYNC',
+        payload: {
+          source: 'chrome_extension',
+          synced_at: syncData.updatedAt || new Date().toISOString(),
+          providers: syncData.providers,
+        },
+      },
+      '*'
+    );
+  }
+
+  function pushLatestFromStorage() {
+    if (!isVibeQuotaPage()) return;
+    chrome.storage.local.get([STORAGE_KEY], (res) => {
+      emitToDashboard(res[STORAGE_KEY] || null);
+    });
+  }
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local' && changes[STORAGE_KEY]) {
+      emitToDashboard(changes[STORAGE_KEY].newValue);
+    }
+  });
+
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || !event.data) return;
+    if (event.data.type === 'VIBEQUOTA_PING_EXTENSION') {
+      pushLatestFromStorage();
+    }
+  });
+
+  // Push once DOM is ready
+  setTimeout(pushLatestFromStorage, 400);
+})();
