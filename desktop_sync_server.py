@@ -176,6 +176,8 @@ def parse_agy_usage_json(raw_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             "b5h_disabled": b5h_disabled,
             "binding_window": binding_window,
             "reset_iso": active_reset_iso,
+            "reset_5h_iso": b5h.get("reset_time") if isinstance(b5h, dict) else None,
+            "reset_wk_iso": bwk.get("reset_time") if isinstance(bwk, dict) else None,
             "reset_mins": reset_mins,
             "reset_hours": reset_hours,
         }
@@ -196,6 +198,7 @@ def parse_agy_usage_json(raw_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "shortRawNote": "",
         "weeklyRawNote": "",
         "updatedAt": utc_now_iso(),
+        "buckets": {},
     }
 
     note_parts: List[str] = []
@@ -205,10 +208,20 @@ def parse_agy_usage_json(raw_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             out["shortResetAtIso"] = gem["reset_iso"]
         if gem["reset_mins"] is not None:
             out["shortResetMins"] = gem["reset_mins"]
+        out["buckets"]["gemini5h"] = {
+            "remain": 0 if gem["b5h_disabled"] else gem["pct_5h"],
+            "disabled": gem["b5h_disabled"],
+            "resetAtIso": gem["reset_5h_iso"],
+        }
+        out["buckets"]["geminiWeekly"] = {
+            "remain": gem["pct_wk"],
+            "disabled": False,
+            "resetAtIso": gem["reset_wk_iso"],
+        }
         if gem["b5h_disabled"]:
             note_parts.append(f"Gemini 周余 {gem['effective']}%（已触周限）")
         elif gem["pct_5h"] is not None and gem["pct_wk"] is not None:
-            note_parts.append(f"Gemini 5h {gem['pct_5h']}% · 周余 {gem['pct_wk']}%")
+            note_parts.append(f"Gemini 5h {gem['pct_5h']}% · 周 {gem['pct_wk']}%")
         else:
             note_parts.append(f"Gemini {gem['effective']}%")
 
@@ -218,15 +231,25 @@ def parse_agy_usage_json(raw_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
             out["weeklyResetAtIso"] = cld["reset_iso"]
         if cld["reset_hours"] is not None:
             out["weeklyResetHours"] = cld["reset_hours"]
+        out["buckets"]["claude5h"] = {
+            "remain": 0 if cld["b5h_disabled"] else cld["pct_5h"],
+            "disabled": cld["b5h_disabled"],
+            "resetAtIso": cld["reset_5h_iso"],
+        }
+        out["buckets"]["claudeWeekly"] = {
+            "remain": cld["pct_wk"],
+            "disabled": False,
+            "resetAtIso": cld["reset_wk_iso"],
+        }
         if cld["b5h_disabled"] or cld["pct_wk"] == 0:
             note_parts.append(f"Claude 周余 {cld['effective']}%（已触周限）")
         elif cld["pct_5h"] is not None and cld["pct_wk"] is not None:
-            note_parts.append(f"Claude 5h {cld['pct_5h']}% · 周余 {cld['pct_wk']}%")
+            note_parts.append(f"Claude 5h {cld['pct_5h']}% · 周 {cld['pct_wk']}%")
         else:
             note_parts.append(f"Claude {cld['effective']}%")
 
     if note_parts:
-        out["detailNote"] = "官方 CLI 实测 · " + " ｜ ".join(note_parts)
+        out["detailNote"] = "官方 agy CLI 实时同步"
 
     return out
 

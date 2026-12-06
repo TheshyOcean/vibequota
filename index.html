@@ -3183,7 +3183,17 @@ if __name__ == "__main__":
               : t.kind === 'short'
               ? (isRemain ? '主窗口剩余' : '主窗口已用')
               : (isRemain ? '周期/副池剩余' : '周期/副池已用');
-            const txt = t.hasData ? `${pName} · ${metricName}: ${Math.round(t.target)}%` : `${pName} · ${metricName}: 未采集`;
+            let txt = t.hasData ? `${pName} · ${metricName}: ${Math.round(t.target)}%` : `${pName} · ${metricName}: 未采集`;
+            if (t.provider === 'antigravity' && state.providers.antigravity?.buckets) {
+              const bk = state.providers.antigravity.buckets;
+              if (t.kind === 'short' && bk.gemini5h && bk.geminiWeekly) {
+                const g5 = bk.gemini5h.disabled ? '触周限' : `${bk.gemini5h.remain}%`;
+                txt = `Antigravity · Gemini: 5h ${g5} · 周余 ${bk.geminiWeekly.remain}%`;
+              } else if (t.kind === 'weekly' && bk.claude5h && bk.claudeWeekly) {
+                const c5 = bk.claude5h.disabled ? '触周限' : `${bk.claude5h.remain}%`;
+                txt = `Antigravity · Claude: 5h ${c5} · 周余 ${bk.claudeWeekly.remain}%`;
+              }
+            }
             ctx.font = '500 11px "JetBrains Mono", monospace';
             const tw = ctx.measureText(txt).width + 18;
             const th = 26;
@@ -3700,6 +3710,74 @@ if __name__ == "__main__":
               ? (p.detailNote || '反重力内置双模型池 · 上轨 Gemini / 下轨 Claude')
               : 'AI Studio RPD 于 00:00 PT 清零';
 
+            const renderAgyBucketRow = (bucketKey, label, isWeekly, fillVar, accentVar, b) => {
+              const disabled = Boolean(b && b.disabled);
+              const hasVal = !disabled && b && typeof b.remain === 'number';
+              const resetMs = b && typeof b.resetAtMs === 'number' ? b.resetAtMs : null;
+              const cdText = disabled
+                ? '已触周限'
+                : resetMs
+                ? (isWeekly ? `${formatWeeklyCountdown(resetMs - now)} 后重置` : `${formatShortCountdown(resetMs - now)} 后刷新`)
+                : '待同步';
+              const rightVal = disabled
+                ? `<span class="badge" style="padding: 1px 7px; font-size: 10px;">暂停</span>`
+                : `<span class="mono" style="font-weight: 600; color: ${hasVal ? accentVar : 'var(--ink-3)'};" title="${hasVal ? `已用 ${100 - b.remain}%` : ''}">${hasVal ? '剩余 ' + b.remain + '%' : '未采集'}</span>`;
+              return `
+                <div class="stack-2" style="gap: 4px;">
+                  <div class="row-between" style="font-size: 11.5px;">
+                    <span style="color: var(--ink-2);">${label}</span>
+                    <div class="row-wrap" style="gap: 7px; align-items: center;">
+                      <span data-countdown-agy-bucket="${bucketKey}" data-agy-weekly="${isWeekly ? '1' : '0'}" class="mono" style="font-size: 10.5px; color: var(--ink-3);">${cdText}</span>
+                      ${rightVal}
+                    </div>
+                  </div>
+                  <div class="meter-track" style="height: 5px;">
+                    <div class="meter-fill" style="width: ${hasVal ? b.remain : 0}%; background: ${fillVar}; opacity: ${isWeekly ? '0.78' : '1'};"></div>
+                  </div>
+                </div>
+              `;
+            };
+
+            const metersHtml = key === 'antigravity' && p.buckets && (p.buckets.gemini5h || p.buckets.geminiWeekly || p.buckets.claude5h || p.buckets.claudeWeekly)
+              ? `
+                <div class="stack-3" style="padding-top: 2px; gap: 10px;">
+                  <div style="padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); display: flex; flex-direction: column; gap: 7px;">
+                    <div class="row-between" style="font-size: 11px; font-weight: 600; color: var(--ink);">
+                      <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: ${primaryFill}; display: inline-block;"></span>Gemini 模型池</span>
+                      <span class="mono" style="font-size: 10px; color: var(--ink-3);">5h + 周池</span>
+                    </div>
+                    ${renderAgyBucketRow('gemini5h', '5 小时窗口', false, primaryFill, brandAccent, p.buckets.gemini5h)}
+                    ${renderAgyBucketRow('geminiWeekly', '每周额度', true, primaryFill, brandAccent, p.buckets.geminiWeekly)}
+                  </div>
+                  <div style="padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); display: flex; flex-direction: column; gap: 7px;">
+                    <div class="row-between" style="font-size: 11px; font-weight: 600; color: var(--ink);">
+                      <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: ${secondaryFill}; display: inline-block;"></span>Claude / GPT 模型池</span>
+                      <span class="mono" style="font-size: 10px; color: var(--ink-3);">5h + 周池</span>
+                    </div>
+                    ${renderAgyBucketRow('claude5h', '5 小时窗口', false, secondaryFill, secondaryAccent, p.buckets.claude5h)}
+                    ${renderAgyBucketRow('claudeWeekly', '每周额度', true, secondaryFill, secondaryAccent, p.buckets.claudeWeekly)}
+                  </div>
+                </div>
+              `
+              : `
+                <div class="stack-3" style="padding-top: 4px;">
+                  ${shortBlock}
+
+                  <div class="stack-2" style="gap: 6px;">
+                    <div class="row-between" style="font-size: 12px;">
+                      <span style="color: var(--ink-2);">${escapeHtml(planMeta.periodLabel)}</span>
+                      <div class="row-wrap" style="gap: 8px;">
+                        <span data-countdown-weekly="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${weeklyResetLabel}</span>
+                        <span class="mono" style="font-weight: 600; color: ${hasW ? secondaryAccent : 'var(--ink-3)'};" title="${hasW ? `已用 ${100 - p.weeklyRemain}%` : ''}">${hasW ? '剩余 ' + p.weeklyRemain + '%' : '未采集'}</span>
+                      </div>
+                    </div>
+                    <div class="meter-track">
+                      <div class="meter-fill" style="width: ${hasW ? p.weeklyRemain : 0}%; background: ${secondaryFill}; opacity: ${key === 'antigravity' ? '1' : '0.82'};"></div>
+                    </div>
+                  </div>
+                </div>
+              `;
+
             return `
               <article class="provider-card ${isBest ? 'is-recommended' : ''}">
                 <div class="stack-3">
@@ -3719,22 +3797,7 @@ if __name__ == "__main__":
                     <p style="margin: 0; font-size: 12px; color: var(--ink-3); min-height: 38px; line-height: 1.55;">${escapeHtml(planMeta.desc)}</p>
                   </div>
 
-                  <div class="stack-3" style="padding-top: 4px;">
-                    ${shortBlock}
-
-                    <div class="stack-2" style="gap: 6px;">
-                      <div class="row-between" style="font-size: 12px;">
-                        <span style="color: var(--ink-2);">${escapeHtml(planMeta.periodLabel)}</span>
-                        <div class="row-wrap" style="gap: 8px;">
-                          <span data-countdown-weekly="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${weeklyResetLabel}</span>
-                          <span class="mono" style="font-weight: 600; color: ${hasW ? secondaryAccent : 'var(--ink-3)'};" title="${hasW ? `已用 ${100 - p.weeklyRemain}%` : ''}">${hasW ? '剩余 ' + p.weeklyRemain + '%' : '未采集'}</span>
-                        </div>
-                      </div>
-                      <div class="meter-track">
-                        <div class="meter-fill" style="width: ${hasW ? p.weeklyRemain : 0}%; background: ${secondaryFill}; opacity: ${key === 'antigravity' ? '1' : '0.82'};"></div>
-                      </div>
-                    </div>
-                  </div>
+                  ${metersHtml}
                 </div>
 
                 <div class="stack-2" style="padding-top: 12px; border-top: 1px solid var(--rule);">
@@ -4113,6 +4176,19 @@ if __name__ == "__main__":
             else if (incoming.weeklyRawNote === null) target.weeklyRawNote = null;
             if (typeof incoming.detailNote === 'string') target.detailNote = incoming.detailNote || null;
             else if (incoming.detailNote === null) target.detailNote = null;
+            if (incoming.buckets && typeof incoming.buckets === 'object') {
+              const normalizedBuckets = {};
+              for (const [bkKey, bkVal] of Object.entries(incoming.buckets)) {
+                if (!bkVal || typeof bkVal !== 'object') continue;
+                const parsedMs = typeof bkVal.resetAtIso === 'string' ? Date.parse(bkVal.resetAtIso) : (typeof bkVal.resetAtMs === 'number' ? bkVal.resetAtMs : NaN);
+                normalizedBuckets[bkKey] = {
+                  remain: typeof bkVal.remain === 'number' ? clampPct(bkVal.remain) : null,
+                  disabled: Boolean(bkVal.disabled),
+                  resetAtMs: Number.isFinite(parsedMs) ? parsedMs : null,
+                };
+              }
+              target.buckets = normalizedBuckets;
+            }
 
             const parsedShortIso = typeof incoming.shortResetAtIso === 'string' ? Date.parse(incoming.shortResetAtIso) : NaN;
             if (Number.isFinite(parsedShortIso) && parsedShortIso > now) {
@@ -4435,6 +4511,17 @@ if __name__ == "__main__":
           if (shortEl && !p.shortRawNote) shortEl.textContent = typeof p.shortResetAt === 'number' ? `${formatShortCountdown(p.shortResetAt - now)} 后刷新` : '待同步';
           const weeklyEl = document.querySelector(`[data-countdown-weekly="${key}"]`);
           if (weeklyEl && !p.weeklyRawNote) weeklyEl.textContent = typeof p.weeklyResetAt === 'number' ? `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置` : '待同步';
+          if (key === 'antigravity' && p.buckets) {
+            document.querySelectorAll('[data-countdown-agy-bucket]').forEach((el) => {
+              const bkKey = el.getAttribute('data-countdown-agy-bucket');
+              const isWk = el.getAttribute('data-agy-weekly') === '1';
+              const b = p.buckets[bkKey];
+              if (!b || b.disabled) return;
+              if (typeof b.resetAtMs === 'number') {
+                el.textContent = isWk ? `${formatWeeklyCountdown(b.resetAtMs - now)} 后重置` : `${formatShortCountdown(b.resetAtMs - now)} 后刷新`;
+              }
+            });
+          }
         }
 
         if (autoRefreshed) {
