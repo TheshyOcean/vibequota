@@ -72,6 +72,7 @@
 
       --bar-gpt: #263830;
       --bar-grok: #5A4636;
+      --bar-antigravity: #3B3654;
       --bar-gemini: #2B3B52;
       --bar-active: var(--vermilion);
 
@@ -104,6 +105,7 @@
 
       --bar-gpt: #B8D4B2;
       --bar-grok: #E5C898;
+      --bar-antigravity: #D5C5F0;
       --bar-gemini: #B2C6E0;
       --bar-active: var(--vermilion);
 
@@ -506,7 +508,7 @@
       align-items: stretch;
     }
     .provider-card {
-      flex: 1 1 320px;
+      flex: 1 1 280px;
       min-inline-size: 0;
       background: var(--surface);
       border: 1px solid var(--rule);
@@ -1085,7 +1087,7 @@
           <div>
             <div class="plate-meta">
               <span class="plate-tag">PLATE 01 / OVERVIEW</span>
-              <span class="kicker">GPT · GROK · GEMINI QUOTA LEDGER</span>
+              <span class="kicker">GPT · GROK · ANTIGRAVITY · GEMINI QUOTA LEDGER</span>
             </div>
             <h1 class="hero-title">多 Agent 实时额度图谱</h1>
           </div>
@@ -1238,7 +1240,7 @@
             <div class="row-between" style="flex-wrap: wrap;">
               <div>
                 <div class="kicker">FIGURE 01 · GRADUATED TEST-TUBE CHAMBERS</div>
-                <h2 style="margin: 4px 0 0; font-size: 16px; font-weight: 600;">三家平台窗口与周期额度对照</h2>
+                <h2 style="margin: 4px 0 0; font-size: 16px; font-weight: 600;">四平台双池额度刻度试管对照</h2>
               </div>
               <div class="row-wrap" style="gap: 8px;">
                 <button id="btn-replay-pour" class="btn btn-sm" title="重新演示注水倾倒动画">
@@ -1402,16 +1404,29 @@
                   </td>
                 </tr>
                 <tr>
-                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">xAI (Grok)</td>
-                  <td>Free / X Premium：2 小时滑动窗口；SuperGrok / SuperGrok Heavy：高配 2 小时滑动窗口 + 独立重度推理额度</td>
+                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">xAI (Grok · Bot · Cursor)</td>
+                  <td>The X Subscription（Premium / Super / Ultra）：<strong>Grok Chat / Grok Bot / Grok Build 与 Cursor 第一方模型共用每周共享池</strong>；Legacy 档按月拆分为第一方与其他模型</td>
                   <td>
-                    按 <strong>2 小时滑动窗口</strong>动态刷新（DeepSearch / Think / Heavy 分别计数），与 <span class="mono">grok.com</span> 及 <span class="mono">x.com/i/grok</span> 账号互通。
+                    第一方模型（Grok 4.5–4.7 / Composer 2.5）从每周共享池动态扣费；Cursor 内调用第三方模型（Claude/GPT/Gemini）单独走 Other Models 额度，可在 <span class="mono">grok.com/dashboard/usage</span> 查看实时占比与重置日。
                   </td>
                   <td style="white-space: nowrap;">
-                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">grok.com / x.com/i/grok</div>
+                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">grok.com/dashboard/usage</div>
                     <div class="stack-2" style="gap: 4px;">
+                      <a href="https://grok.com/dashboard/usage" target="_blank" rel="noopener">Grok 官方用量看板 ↗</a>
                       <a href="https://docs.x.ai/docs/models" target="_blank" rel="noopener">xAI 模型与限额 ↗</a>
-                      <a href="https://help.x.com/en/using-x/about-grok" target="_blank" rel="noopener">X / Grok 说明 ↗</a>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-weight: 600; color: var(--ink); white-space: nowrap;">Google Antigravity (反重力)</td>
+                  <td>反重力客户端内置两大独立额度池：<strong>Gemini 模型池</strong>（Flash / Pro / Neon）与 <strong>Claude 模型池</strong>（Sonnet / Opus）</td>
+                  <td>
+                    两池各自按周期窗口独立计数刷新；目前无公开外部 API，可在反重力底部状态栏或 <span class="mono">Settings &gt; Models</span> 查看后一键校准同步。
+                  </td>
+                  <td style="white-space: nowrap;">
+                    <div class="mono" style="color: var(--ink); margin-bottom: 4px;">AGY Settings &gt; Models</div>
+                    <div class="stack-2" style="gap: 4px;">
+                      <a href="https://antigravity.google/docs" target="_blank" rel="noopener">Antigravity 官方文档 ↗</a>
                     </div>
                   </td>
                 </tr>
@@ -1633,6 +1648,7 @@
       'use strict';
 
       const STORAGE_KEY = 'vibequota_atlas_grok_v1';
+      const PROVIDER_KEYS = ['gpt', 'grok', 'antigravity', 'gemini'];
 
       const PLAN_CATALOG = {
         gpt: {
@@ -1683,45 +1699,69 @@
           },
         },
         grok: {
-          name: 'Grok / xAI',
-          vendor: 'xAI',
+          name: 'Grok / Cursor',
+          vendor: 'xAI · Chat / Bot / Build',
           plateNo: 'B · 02',
-          shortWindowLabel: '2 小时滑动窗口',
-          cliCmd: 'https://grok.com/',
-          cliLabel: 'grok.com',
+          shortWindowLabel: 'Grok / Bot / Cursor 共享池',
+          cliCmd: 'https://grok.com/dashboard/usage',
+          cliLabel: 'grok.com/dashboard/usage',
           barVar: 'var(--bar-grok)',
           resetBtnLabel: '手动刷新窗口',
           plans: {
             supergrok: {
-              label: 'SuperGrok',
+              label: 'X Super (共享周池)',
               hasShort: true,
-              periodLabel: '每日 / 推理额度',
-              desc: '2 小时滑动窗口刷新，含高配常规对话、Think 与 DeepSearch 额度。',
+              periodLabel: '推理 / Other Models 额度',
+              desc: 'Grok Chat、Grok Bot、Grok Build 与 Cursor 第一方模型共用每周共享池。',
             },
             supergrok_heavy: {
-              label: 'SuperGrok Heavy',
+              label: 'X Ultra (旗舰共享周池)',
               hasShort: true,
-              periodLabel: 'Heavy 专属周期额度',
-              desc: '旗舰高吞吐 2 小时窗口 + 独立 Heavy 多智能体推理池。',
+              periodLabel: '推理 / Other Models 额度',
+              desc: '旗舰每周共享池（Grok 4.5–4.7 / Composer 2.5）+ 独立第三方模型额度。',
             },
             x_premium: {
-              label: 'X Premium / Premium+',
+              label: 'X Premium (基础共享周池)',
               hasShort: true,
-              periodLabel: '每日额度',
-              desc: '2 小时滑动窗口刷新，与 grok.com 及 x.com/i/grok 账号互通。',
+              periodLabel: '推理 / Other Models 额度',
+              desc: '覆盖 Grok 网页端、Grok Bot 与 Cursor 第一方模型每周额度。',
             },
             free: {
-              label: 'Free (免费版)',
+              label: 'Legacy / Free',
               hasShort: true,
-              periodLabel: '每日上限',
-              desc: '每 2 小时刷新基础对话与图片生成次数。',
+              periodLabel: '月度 / 第三方模型池',
+              desc: '按月或 2 小时窗口计费，与 grok.com/dashboard/usage 同步。',
+            },
+          },
+        },
+        antigravity: {
+          name: 'Antigravity',
+          vendor: '反重力 · 双模型池',
+          plateNo: 'C · 03',
+          shortWindowLabel: 'Gemini 模型池',
+          cliCmd: 'agy --help',
+          cliLabel: 'Antigravity CLI',
+          barVar: 'var(--bar-antigravity)',
+          resetBtnLabel: '刷新双池周期',
+          plans: {
+            pro: {
+              label: 'Pro / Ultra (双池)',
+              hasShort: true,
+              periodLabel: 'Claude 模型池',
+              desc: '反重力内置独立双池：上轨追踪 Gemini 额度，下轨追踪反重力内 Claude 额度。',
+            },
+            standard: {
+              label: 'Standard (基础版)',
+              hasShort: true,
+              periodLabel: 'Claude 模型池',
+              desc: '反重力标准档位：分别监控 Gemini 与 Claude 两条模型额度池。',
             },
           },
         },
         gemini: {
           name: 'Gemini / API',
           vendor: 'Google',
-          plateNo: 'C · 03',
+          plateNo: 'D · 04',
           cliCmd: 'https://gemini.google.com/app',
           cliLabel: 'Settings > Usage Limits',
           barVar: 'var(--bar-gemini)',
@@ -1995,6 +2035,14 @@ if __name__ == "__main__":
               weeklyResetAt: null,
               lastUpdatedAt: null,
             },
+            antigravity: {
+              plan: 'pro',
+              shortRemain: null,
+              weeklyRemain: null,
+              shortResetAt: null,
+              weeklyResetAt: null,
+              lastUpdatedAt: null,
+            },
             gemini: {
               plan: 'ai_pro',
               shortRemain: null,
@@ -2029,6 +2077,7 @@ if __name__ == "__main__":
             providers: {
               gpt: { ...def.providers.gpt, ...(parsed.providers?.gpt || {}) },
               grok: { ...def.providers.grok, ...(parsed.providers?.grok || {}) },
+              antigravity: { ...def.providers.antigravity, ...(parsed.providers?.antigravity || {}) },
               gemini: { ...def.providers.gemini, ...(parsed.providers?.gemini || {}) },
             },
             crawler: {
@@ -2069,6 +2118,7 @@ if __name__ == "__main__":
         tweens: {
           gpt: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
           grok: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
+          antigravity: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
           gemini: { from: 0, to: 0, val: 0, startMs: 0, hasData: false },
         },
         particles: [],
@@ -2109,9 +2159,10 @@ if __name__ == "__main__":
       function triggerPinRipple(providerKeyOrCoord) {
         let ox = 4;
         let oy = 2.5;
-        if (providerKeyOrCoord === 'gpt') { ox = 1; oy = 2.5; }
-        else if (providerKeyOrCoord === 'grok') { ox = 4; oy = 2.5; }
-        else if (providerKeyOrCoord === 'gemini') { ox = 7; oy = 2.5; }
+        if (providerKeyOrCoord === 'gpt') { ox = 0.8; oy = 2; }
+        else if (providerKeyOrCoord === 'grok') { ox = 2.8; oy = 2; }
+        else if (providerKeyOrCoord === 'antigravity') { ox = 4.8; oy = 2; }
+        else if (providerKeyOrCoord === 'gemini') { ox = 6.8; oy = 2; }
         else if (providerKeyOrCoord && typeof providerKeyOrCoord === 'object') {
           ox = providerKeyOrCoord.ox;
           oy = providerKeyOrCoord.oy;
@@ -2123,7 +2174,7 @@ if __name__ == "__main__":
 
       function syncMotionTargets(triggerKey) {
         const nowMs = performance.now();
-        for (const k of ['gpt', 'grok', 'gemini']) {
+        for (const k of PROVIDER_KEYS) {
           const eff = getEffectiveRemain(k);
           const tw = motionState.tweens[k];
           tw.hasData = eff !== null;
@@ -2139,7 +2190,7 @@ if __name__ == "__main__":
 
       function updateMotionTweens(nowMs) {
         const dur = Math.max(150, Number(state.motionParams?.easeDur) || 650);
-        for (const k of ['gpt', 'grok', 'gemini']) {
+        for (const k of PROVIDER_KEYS) {
           const tw = motionState.tweens[k];
           if (!state.motionEnabled || tw.startMs === 0) {
             tw.val = tw.to;
@@ -2203,22 +2254,22 @@ if __name__ == "__main__":
         const cycleSec = Math.max(1.8, ((state.motionParams?.easeDur || 650) * 3.8) / 1000);
         const phase = state.motionEnabled ? (motionState.clock % cycleSec) / cycleSec : 0.62;
         const tracks = [
-          { key: 'gpt', label: 'GPT · S-CURVE', ease: easeCubicInOut, seg: 0 },
-          { key: 'grok', label: 'GROK · OUT', ease: easeCubicOut, seg: 1 },
-          { key: 'gemini', label: 'GEMINI · IN', ease: easeCubicIn, seg: 2 },
+          { key: 'gpt', label: 'GPT', ease: easeCubicInOut },
+          { key: 'grok', label: 'GROK', ease: easeCubicOut },
+          { key: 'antigravity', label: 'AGY', ease: easeCubicInOut },
+          { key: 'gemini', label: 'GEMINI', ease: easeCubicIn },
         ];
 
-        // Right: Three relay tracks driven by live quota + eased relay pulse
-        const rx0 = px0 + plotW + 20;
+        const rx0 = px0 + plotW + 18;
         const rw = Math.max(60, w - rx0 - pad);
-        const rowGap = plotH / 3;
+        const rowGap = plotH / tracks.length;
 
         tracks.forEach((tr, idx) => {
           const tw = motionState.tweens[tr.key];
           const hasData = Boolean(tw.hasData);
           const eff = hasData ? tw.val / 100 : 0;
-          const segStart = idx / 3;
-          const segEnd = (idx + 1) / 3;
+          const segStart = idx / tracks.length;
+          const segEnd = (idx + 1) / tracks.length;
           const segT = Math.min(1, Math.max(0, (phase - segStart) / (segEnd - segStart)));
           const relayS = tr.ease(segT);
           const isBest = hasData && tr.key === bestKey;
@@ -2287,32 +2338,29 @@ if __name__ == "__main__":
         ctx.fillStyle = pal.bg;
         ctx.fillRect(0, 0, w, h);
 
-        const cols = 9;
+        const cols = 8;
         const rows = 5;
         const dtSec = Math.max(0.015, (state.motionParams?.pinDt || 45) / 1000);
         const cx = w * 0.5;
         const cy = h * 0.56;
-        const stepX = Math.min(20, (w - 40) / (cols + rows));
+        const stepX = Math.min(20, (w - 36) / (cols + rows));
         const stepY = stepX * 0.52;
 
-        // Clean expired ripples (> 4.2s old)
         motionState.ripples = motionState.ripples.filter((r) => nowMs - r.startMs < 4200);
 
-        const keysByBand = ['gpt', 'grok', 'gemini'];
+        const keysByBand = PROVIDER_KEYS;
         const anyRealData = keysByBand.some((k) => motionState.tweens[k].hasData);
 
-        // Ambient gentle center pulse ONLY when real data exists
         if (state.motionEnabled && anyRealData && motionState.ripples.length === 0) {
           const autoCycle = (motionState.clock % 3.6);
           if (autoCycle < 0.06) {
-            motionState.ripples.push({ ox: 4, oy: 2, startMs: nowMs, strength: 0.65 });
+            motionState.ripples.push({ ox: 3.5, oy: 2, startMs: nowMs, strength: 0.65 });
           }
         }
 
-        // Draw back-to-front for crisp isometric depth
         for (let gy = 0; gy < rows; gy++) {
           for (let gx = 0; gx < cols; gx++) {
-            const band = Math.min(2, Math.floor(gx / 3));
+            const band = Math.min(3, Math.floor(gx / 2));
             const pKey = keysByBand[band];
             const hasBandData = motionState.tweens[pKey].hasData;
             const remainRatio = hasBandData ? motionState.tweens[pKey].val / 100 : 0;
@@ -2358,11 +2406,12 @@ if __name__ == "__main__":
         }
 
         // Band legend at bottom
-        ctx.font = '500 9.5px "JetBrains Mono", monospace';
+        ctx.font = '500 9px "JetBrains Mono", monospace';
         const labels = [
-          { txt: `GPT ${motionState.tweens.gpt.hasData ? Math.round(motionState.tweens.gpt.val) + '%' : '—'}`, x: 12, key: 'gpt' },
-          { txt: `GROK ${motionState.tweens.grok.hasData ? Math.round(motionState.tweens.grok.val) + '%' : '—'}`, x: w * 0.5 - 28, key: 'grok' },
-          { txt: `GEMINI ${motionState.tweens.gemini.hasData ? Math.round(motionState.tweens.gemini.val) + '%' : '—'}`, x: w - 76, key: 'gemini' },
+          { txt: `GPT ${motionState.tweens.gpt.hasData ? Math.round(motionState.tweens.gpt.val) + '%' : '—'}`, x: 8, key: 'gpt' },
+          { txt: `GROK ${motionState.tweens.grok.hasData ? Math.round(motionState.tweens.grok.val) + '%' : '—'}`, x: w * 0.27, key: 'grok' },
+          { txt: `AGY ${motionState.tweens.antigravity.hasData ? Math.round(motionState.tweens.antigravity.val) + '%' : '—'}`, x: w * 0.54, key: 'antigravity' },
+          { txt: `GEM ${motionState.tweens.gemini.hasData ? Math.round(motionState.tweens.gemini.val) + '%' : '—'}`, x: w - 58, key: 'gemini' },
         ];
         labels.forEach((lb) => {
           ctx.fillStyle = motionState.tweens[lb.key].hasData && lb.key === bestKey ? pal.vermilion : pal.ink3;
@@ -2399,7 +2448,7 @@ if __name__ == "__main__":
 
         if (motionState.particles.length === 0) initFieldParticles(w, h);
 
-        const activeTw = ['gpt', 'grok', 'gemini'].filter((k) => motionState.tweens[k].hasData);
+        const activeTw = PROVIDER_KEYS.filter((k) => motionState.tweens[k].hasData);
         const hasAnyReal = activeTw.length > 0;
         const avgRemain = hasAnyReal
           ? activeTw.reduce((acc, k) => acc + motionState.tweens[k].val, 0) / activeTw.length
@@ -2613,9 +2662,9 @@ if __name__ == "__main__":
       // 6 graduated lab test tubes (3 providers × [5h window, weekly/period]) with live pour-in stream,
       // rising bubbles, surface droplets, and damped slosh wave meniscus.
       const tubeState = {
-        tubes: Array.from({ length: 6 }, (_, idx) => ({
+        tubes: Array.from({ length: 8 }, (_, idx) => ({
           idx,
-          provider: ['gpt', 'gpt', 'grok', 'grok', 'gemini', 'gemini'][idx],
+          provider: ['gpt', 'gpt', 'grok', 'grok', 'antigravity', 'antigravity', 'gemini', 'gemini'][idx],
           kind: idx % 2 === 0 ? 'short' : 'weekly',
           hasData: false,
           current: 0,
@@ -2634,7 +2683,7 @@ if __name__ == "__main__":
       };
 
       function getChartTargetValues() {
-        const keys = ['gpt', 'grok', 'gemini'];
+        const keys = PROVIDER_KEYS;
         const isRemain = state.chartMode === 'remain';
         const vals = [];
         for (const k of keys) {
@@ -2767,17 +2816,16 @@ if __name__ == "__main__":
         }
         ctx.textAlign = 'left';
 
-        // Group geometry (3 providers, 2 test tubes per provider)
-        const groupW = plotW / 3;
-        const tubeW = Math.max(22, Math.min(46, groupW * 0.25));
-        const pairGap = Math.max(8, Math.min(18, tubeW * 0.36));
-        const providerLabels = ['GPT / Codex', 'Grok / xAI', 'Gemini / API'];
+        const groupW = plotW / 4;
+        const tubeW = Math.max(18, Math.min(40, groupW * 0.28));
+        const pairGap = Math.max(6, Math.min(14, tubeW * 0.32));
+        const providerLabels = ['GPT / Codex', 'Grok / xAI', 'Antigravity', 'Gemini / API'];
 
         const stepDt = Math.min(dtSec, 0.05);
 
-        for (let g = 0; g < 3; g++) {
+        for (let g = 0; g < 4; g++) {
           const groupCx = padLeft + groupW * (g + 0.5);
-          const isBestGroup = ['gpt', 'grok', 'gemini'][g] === bestKey;
+          const isBestGroup = PROVIDER_KEYS[g] === bestKey;
 
           // Provider axis label
           ctx.fillStyle = isBestGroup ? pal.vermilion : pal.ink;
@@ -3078,9 +3126,11 @@ if __name__ == "__main__":
           const t = tubeState.tubes[tubeState.hoverIdx];
           if (t && t.rect) {
             const pName = PLAN_CATALOG[t.provider].name;
-            const metricName = t.kind === 'short'
-              ? (isRemain ? '5h 窗口剩余' : '5h 窗口已用')
-              : (isRemain ? '周期总额剩余' : '周期总额已用');
+            const metricName = t.provider === 'antigravity'
+              ? (t.kind === 'short' ? (isRemain ? 'Gemini 池剩余' : 'Gemini 池已用') : (isRemain ? 'Claude 池剩余' : 'Claude 池已用'))
+              : t.kind === 'short'
+              ? (isRemain ? '主窗口剩余' : '主窗口已用')
+              : (isRemain ? '周期/副池剩余' : '周期/副池已用');
             const txt = t.hasData ? `${pName} · ${metricName}: ${Math.round(t.target)}%` : `${pName} · ${metricName}: 未采集`;
             ctx.font = '500 11px "JetBrains Mono", monospace';
             const tw = ctx.measureText(txt).width + 18;
@@ -3331,7 +3381,7 @@ if __name__ == "__main__":
       }
 
       function getRecommendedKey() {
-        const keys = ['gpt', 'grok', 'gemini'];
+        const keys = PROVIDER_KEYS;
         const withData = keys
           .map((k) => ({ key: k, effective: getEffectiveRemain(k), weekly: state.providers[k].weeklyRemain ?? -1 }))
           .filter((item) => item.effective !== null)
@@ -3384,17 +3434,17 @@ if __name__ == "__main__":
 
       function renderSyncIndicators() {
         const { serverConnected, extensionConnected, lastSyncedAt } = state.syncMeta;
-        const syncedProviders = ['gpt', 'grok', 'gemini'].filter((k) => hasProviderData(k)).length;
+        const syncedProviders = PROVIDER_KEYS.filter((k) => hasProviderData(k)).length;
         let statusText = '等待真实数据';
         let dotColor = 'var(--ink-3)';
         if (syncedProviders > 0 && serverConnected) {
-          statusText = `真实数据 (${syncedProviders}/3) · Desktop`;
+          statusText = `真实数据 (${syncedProviders}/4) · Desktop`;
           dotColor = 'var(--ok-fg)';
         } else if (syncedProviders > 0 && extensionConnected) {
-          statusText = `真实数据 (${syncedProviders}/3) · 插件同步`;
+          statusText = `真实数据 (${syncedProviders}/4) · 插件同步`;
           dotColor = 'var(--ok-fg)';
         } else if (syncedProviders > 0) {
-          statusText = `已录入 (${syncedProviders}/3)`;
+          statusText = `已录入 (${syncedProviders}/4)`;
           dotColor = 'var(--ok-fg)';
         } else if (extensionConnected) {
           statusText = '插件已连接 · 待采集Usage页';
@@ -3433,7 +3483,7 @@ if __name__ == "__main__":
       // ===================== KPI & PROVIDER CARDS =====================
       function renderKPIs() {
         const now = Date.now();
-        const keys = ['gpt', 'grok', 'gemini'];
+        const keys = PROVIDER_KEYS;
 
         const shortVals = keys
           .filter((k) => Boolean(PLAN_CATALOG[k].plans[state.providers[k].plan]?.hasShort) && typeof state.providers[k].shortRemain === 'number')
@@ -3531,7 +3581,7 @@ if __name__ == "__main__":
         if (!grid) return;
         const now = Date.now();
         const bestKey = getRecommendedKey();
-        const keys = ['gpt', 'grok', 'gemini'];
+        const keys = PROVIDER_KEYS;
 
         grid.innerHTML = keys
           .map((key) => {
@@ -3550,8 +3600,12 @@ if __name__ == "__main__":
               .map(([pid, meta]) => `<option value="${pid}" ${pid === p.plan ? 'selected' : ''}>${escapeHtml(meta.label)}</option>`)
               .join('');
 
-            const shortResetLabel = typeof p.shortResetAt === 'number' ? `${formatShortCountdown(p.shortResetAt - now)} 后刷新` : '待同步';
-            const weeklyResetLabel = typeof p.weeklyResetAt === 'number' ? `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置` : '待同步';
+            const shortResetLabel = p.shortRawNote
+              ? p.shortRawNote
+              : (typeof p.shortResetAt === 'number' ? `${formatShortCountdown(p.shortResetAt - now)} 后刷新` : '待同步');
+            const weeklyResetLabel = p.weeklyRawNote
+              ? p.weeklyRawNote
+              : (typeof p.weeklyResetAt === 'number' ? `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置` : '待同步');
 
             const shortBlock = planMeta.hasShort
               ? `
@@ -3576,13 +3630,19 @@ if __name__ == "__main__":
               `;
 
             const extraHint = !hasAny
-              ? '尚未抓取到真实数据 · 请打开官网 Usage 页用插件扫描'
+              ? (key === 'antigravity'
+                ? '对照反重力底部状态栏或 Settings > Models 点“校准”录入双池'
+                : key === 'gemini'
+                ? 'Google 未开放剩余额度接口 · 支持手动校准或页面采集'
+                : '等待插件后台静默拉取或点击“校准”录入')
               : key === 'gpt'
               ? p.bankedResetAvailable
                 ? '预存重置就绪 · 余量 <80% 可兑换'
                 : '本次周期预存重置已使用'
               : key === 'grok'
-              ? '按 2 小时滑动窗口刷新 · grok.com / x.com 互通'
+              ? 'Grok Chat / Bot / Build 与 Cursor 第一方模型共享周池'
+              : key === 'antigravity'
+              ? '反重力内置双模型池 · 上轨 Gemini / 下轨 Claude'
               : 'AI Studio RPD 于 00:00 PT 清零';
 
             return `
@@ -3634,7 +3694,7 @@ if __name__ == "__main__":
                     </button>
                     <button data-action="copy-cli" data-provider="${key}" title="复制官方查询指令: ${escapeHtml(cfg.cliCmd)}" class="btn btn-sm mono">
                       <i data-lucide="terminal" style="width:12px;height:12px;"></i>
-                      <span>${key === 'gpt' ? escapeHtml(cfg.cliCmd) : (key === 'grok' ? 'grok.com' : 'Usage')}</span>
+                      <span>${key === 'gpt' ? escapeHtml(cfg.cliCmd) : (key === 'grok' ? 'grok.com' : (key === 'antigravity' ? 'AGY' : 'Usage'))}</span>
                     </button>
                   </div>
                 </div>
@@ -3741,6 +3801,19 @@ if __name__ == "__main__":
             renderAll();
             syncMotionTargets('grok');
             showToast('Grok / xAI 2 小时滑动窗口已手动刷新至 100%');
+            return;
+          }
+
+          if (key === 'antigravity') {
+            p.shortRemain = 100;
+            p.weeklyRemain = 100;
+            p.shortResetAt = now + 5 * 3600 * 1000;
+            p.weeklyResetAt = now + 5 * 3600 * 1000;
+            p.lastUpdatedAt = now;
+            saveState();
+            renderAll();
+            syncMotionTargets('antigravity');
+            showToast('Antigravity (Gemini + Claude) 双池额度已刷新至 100%');
             return;
           }
 
@@ -3967,7 +4040,7 @@ if __name__ == "__main__":
         let updatedCount = 0;
 
         if (payload.providers && typeof payload.providers === 'object') {
-          for (const key of ['gpt', 'grok', 'gemini']) {
+          for (const key of PROVIDER_KEYS) {
             const incoming = payload.providers[key];
             if (!incoming || typeof incoming !== 'object') continue;
             const target = state.providers[key];
@@ -3979,6 +4052,8 @@ if __name__ == "__main__":
               target.weeklyRemain = clampPct(incoming.weeklyRemain);
               updatedCount += 1;
             }
+            if (typeof incoming.shortRawNote === 'string') target.shortRawNote = incoming.shortRawNote;
+            if (typeof incoming.weeklyRawNote === 'string') target.weeklyRawNote = incoming.weeklyRawNote;
             if (typeof incoming.shortResetMins === 'number' && incoming.shortResetMins > 0) {
               target.shortResetAt = now + incoming.shortResetMins * 60 * 1000;
             }
@@ -4144,6 +4219,8 @@ if __name__ == "__main__":
 
         document.getElementById('modal-title').textContent = `校准 ${cfg.name} (${planMeta.label})`;
         document.getElementById('modal-short-group').classList.toggle('hidden', !planMeta.hasShort);
+        const shortRangeLabel = document.querySelector('label[for="modal-short-range"]');
+        if (shortRangeLabel) shortRangeLabel.textContent = `${cfg.shortWindowLabel || '5 小时滑动窗口'}剩余比例`;
         document.getElementById('modal-weekly-label').textContent = `${planMeta.periodLabel}剩余比例`;
         document.getElementById('modal-banked-group').classList.toggle('hidden', key !== 'gpt');
 
@@ -4269,7 +4346,7 @@ if __name__ == "__main__":
         if (ptTz) ptTz.textContent = pt.tz;
 
         let autoRefreshed = false;
-        for (const key of ['gpt', 'grok', 'gemini']) {
+        for (const key of PROVIDER_KEYS) {
           const p = state.providers[key];
           if (typeof p.shortResetAt === 'number' && p.shortResetAt <= now) {
             p.shortResetAt = now + 5 * 3600 * 1000;
@@ -4282,9 +4359,9 @@ if __name__ == "__main__":
             autoRefreshed = true;
           }
           const shortEl = document.querySelector(`[data-countdown-short="${key}"]`);
-          if (shortEl) shortEl.textContent = typeof p.shortResetAt === 'number' ? `${formatShortCountdown(p.shortResetAt - now)} 后刷新` : '待同步';
+          if (shortEl && !p.shortRawNote) shortEl.textContent = typeof p.shortResetAt === 'number' ? `${formatShortCountdown(p.shortResetAt - now)} 后刷新` : '待同步';
           const weeklyEl = document.querySelector(`[data-countdown-weekly="${key}"]`);
-          if (weeklyEl) weeklyEl.textContent = typeof p.weeklyResetAt === 'number' ? `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置` : '待同步';
+          if (weeklyEl && !p.weeklyRawNote) weeklyEl.textContent = typeof p.weeklyResetAt === 'number' ? `${formatWeeklyCountdown(p.weeklyResetAt - now)} 后重置` : '待同步';
         }
 
         if (autoRefreshed) {
@@ -4294,7 +4371,7 @@ if __name__ == "__main__":
         }
 
         let nearest = null;
-        for (const key of ['gpt', 'grok', 'gemini']) {
+        for (const key of PROVIDER_KEYS) {
           const p = state.providers[key];
           const meta = PLAN_CATALOG[key].plans[p.plan];
           if (meta?.hasShort && typeof p.shortResetAt === 'number') {

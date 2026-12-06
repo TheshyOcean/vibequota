@@ -6,8 +6,10 @@ let lastScanDiagnostics = [];
 function formatProviderMetric(item, shortLabel = '5h') {
   if (!item) return '未采集';
   const parts = [];
-  if (typeof item.shortRemain === 'number') parts.push(`${shortLabel} ${item.shortRemain}%`);
-  if (typeof item.weeklyRemain === 'number') parts.push(`周 ${item.weeklyRemain}%`);
+  if (item.shortRawNote) parts.push(item.shortRawNote);
+  else if (typeof item.shortRemain === 'number') parts.push(`${shortLabel} ${item.shortRemain}%`);
+  if (item.weeklyRawNote) parts.push(item.weeklyRawNote);
+  else if (typeof item.weeklyRemain === 'number') parts.push(`周 ${item.weeklyRemain}%`);
   return parts.length > 0 ? parts.join(' · ') : '未采集';
 }
 

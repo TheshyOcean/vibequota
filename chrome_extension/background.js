@@ -125,12 +125,60 @@ async function fetchChatGptWhamUsage() {
 }
 
 async function fetchGrokRateLimits() {
-  const diag = { provider: 'grok', endpoint: 'https://grok.com/rest/rate-limits', ok: false };
+  const diag = { provider: 'grok', endpoint: 'https://grok.com/rest/rate-limits', ok: false, attempts: [] };
   const payloads = [
-    { requestKind: 'DEFAULT', modelName: 'grok-3' },
+    { requestKind: 'DEFAULT', modelName: 'grok-4.7' },
+    { requestKind: 'DEFAULT', modelName: 'grok-4.6' },
     { requestKind: 'DEFAULT', modelName: 'grok-4' },
-    { requestKind: 'REASONING', modelName: 'grok-3' },
+    { requestKind: 'DEFAULT', modelName: 'grok-3' },
   ];
+
+  // Track observed maximums in local storage so we don't fabricate a fake denominator of 20
+  const peakKey = 'vibequota_grok_peaks';
+  const peakWrap = await chrome.storage.local.get([peakKey]);
+  const peaks = { ...(peakWrap[peakKey] || {}) };
+
+  function extractBucket(obj, bucketName) {
+    if (!obj || typeof obj !== 'object') return null;
+    const rem = typeof obj.remainingQueries === 'number'
+      ? obj.remainingQueries
+      : typeof obj.remainingTokens === 'number'
+      ? obj.remainingTokens
+      : typeof obj.remaining === 'number'
+      ? obj.remaining
+      : null;
+    if (rem === null) return null;
+
+    const explicitTotal = typeof obj.totalQueries === 'number' && obj.totalQueries > 0
+      ? obj.totalQueries
+      : typeof obj.totalTokens === 'number' && obj.totalTokens > 0
+      ? obj.totalTokens
+      : typeof obj.maxQueries === 'number' && obj.maxQueries > 0
+      ? obj.maxQueries
+      : typeof obj.limit === 'number' && obj.limit > 0
+      ? obj.limit
+      : null;
+
+    const unit = typeof obj.remainingQueries === 'number' ? '次' : 'tokens';
+    let denom = explicitTotal;
+    if (!denom) {
+      const prevPeak = Number(peaks[bucketName]) || 0;
+      const nextPeak = Math.max(prevPeak, rem);
+      if (nextPeak > 0) {
+        peaks[bucketName] = nextPeak;
+        denom = nextPeak;
+      }
+    }
+
+    const pct = denom && denom > 0 ? clampPct((rem / denom) * 100) : null;
+    const waitSec = typeof obj.waitTimeSeconds === 'number' && obj.waitTimeSeconds > 0
+      ? obj.waitTimeSeconds
+      : typeof obj.windowSizeSeconds === 'number' && obj.windowSizeSeconds > 0
+      ? obj.windowSizeSeconds
+      : null;
+
+    return { rem, total: explicitTotal, denom, pct, unit, waitSec };
+  }
 
   for (const bodyObj of payloads) {
     try {
@@ -143,56 +191,53 @@ async function fetchGrokRateLimits() {
         },
         body: JSON.stringify(bodyObj),
       });
-      diag.httpStatus = res.status;
+      const attempt = { model: bodyObj.modelName, kind: bodyObj.requestKind, status: res.status };
       if (!res.ok) {
+        attempt.error = `HTTP ${res.status}`;
+        diag.attempts.push(attempt);
         diag.error = `Grok HTTP ${res.status}`;
         if (res.status === 401 || res.status === 403) break;
         continue;
       }
 
       const json = await res.json();
-      diag.rawKeys = Object.keys(json || {});
+      attempt.keys = Object.keys(json || {});
+      attempt.sample = JSON.stringify(json).slice(0, 260);
+      diag.attempts.push(attempt);
 
-      const rem = typeof json?.remainingQueries === 'number'
-        ? json.remainingQueries
-        : typeof json?.remainingTokens === 'number'
-        ? json.remainingTokens
-        : null;
-      const tot = typeof json?.totalQueries === 'number'
-        ? json.totalQueries
-        : typeof json?.totalTokens === 'number'
-        ? json.totalTokens
-        : typeof json?.highEffortRateLimits?.cost === 'number'
-        ? null
-        : null;
+      // Parse primary (lowEffort / top-level) and secondary (highEffort / reasoning) buckets
+      const lowBucket = extractBucket(json?.lowEffortRateLimits, `low_${bodyObj.modelName}`) || extractBucket(json, `top_${bodyObj.modelName}`);
+      const highBucket = extractBucket(json?.highEffortRateLimits, `high_${bodyObj.modelName}`);
 
-      if (rem !== null) {
-        // Estimate default total if Grok omits totalQueries (SuperGrok/X typical 2h windows)
-        const denom = tot && tot > 0 ? tot : Math.max(rem, 20);
+      if (lowBucket || highBucket) {
+        await chrome.storage.local.set({ [peakKey]: peaks });
         const parsed = {
           source: 'grok_api',
-          shortRemain: clampPct((rem / denom) * 100),
-          remainingQueries: rem,
-          totalQueries: tot || denom,
+          modelName: bodyObj.modelName,
           updatedAt: new Date().toISOString(),
         };
-        const waitSec = typeof json?.waitTimeSeconds === 'number' && json.waitTimeSeconds > 0
-          ? json.waitTimeSeconds
-          : typeof json?.windowSizeSeconds === 'number' && json.windowSizeSeconds > 0
-          ? json.windowSizeSeconds
-          : null;
-        if (waitSec) {
-          parsed.shortResetMins = Math.max(1, Math.ceil(waitSec / 60));
+        if (lowBucket) {
+          if (lowBucket.pct !== null) parsed.shortRemain = lowBucket.pct;
+          parsed.shortRawNote = lowBucket.total
+            ? `剩余 ${lowBucket.rem}/${lowBucket.total} ${lowBucket.unit}`
+            : `剩余 ${lowBucket.rem} ${lowBucket.unit}`;
+          if (lowBucket.waitSec) parsed.shortResetMins = Math.max(1, Math.ceil(lowBucket.waitSec / 60));
         }
+        if (highBucket) {
+          if (highBucket.pct !== null) parsed.weeklyRemain = highBucket.pct;
+          parsed.weeklyRawNote = highBucket.total
+            ? `推理剩余 ${highBucket.rem}/${highBucket.total} ${highBucket.unit}`
+            : `推理剩余 ${highBucket.rem} ${highBucket.unit}`;
+          if (highBucket.waitSec) parsed.weeklyResetHours = Math.max(1, Math.ceil(highBucket.waitSec / 3600));
+        }
+
         diag.ok = true;
         diag.parsed = parsed;
-        diag.rawSample = JSON.stringify(json).slice(0, 220);
         return { data: parsed, diag };
       }
-
-      diag.sample = JSON.stringify(json).slice(0, 220);
     } catch (err) {
       diag.error = String(err);
+      diag.attempts.push({ model: bodyObj.modelName, error: String(err) });
     }
   }
 

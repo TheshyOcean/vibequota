@@ -12,6 +12,7 @@
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://grok.com/*",
+    "https://cursor.com/*",
     "https://x.com/*",
     "https://gemini.google.com/*",
     "https://aistudio.google.com/*",
@@ -27,6 +28,7 @@
       "matches": [
         "https://chatgpt.com/*",
         "https://grok.com/*",
+        "https://cursor.com/*",
         "https://x.com/*",
         "https://gemini.google.com/*",
         "https://aistudio.google.com/*"

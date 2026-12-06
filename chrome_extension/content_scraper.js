@@ -4,7 +4,7 @@
   function detectProvider() {
     const host = window.location.hostname.toLowerCase();
     if (host.includes('chatgpt.com')) return 'gpt';
-    if (host.includes('grok.com') || (host.includes('x.com') && window.location.pathname.toLowerCase().includes('grok'))) return 'grok';
+    if (host.includes('grok.com') || host.includes('cursor.com') || (host.includes('x.com') && window.location.pathname.toLowerCase().includes('grok'))) return 'grok';
     if (host.includes('gemini.google.com') || host.includes('aistudio.google.com')) return 'gemini';
     return null;
   }
