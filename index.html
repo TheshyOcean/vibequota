@@ -2703,45 +2703,80 @@ if __name__ == "__main__":
       }
 
       // ===================== FIGURE 01: TEST-TUBE LIQUID POURING ENGINE =====================
-      // 6 graduated lab test tubes (3 providers × [5h window, weekly/period]) with live pour-in stream,
-      // rising bubbles, surface droplets, and damped slosh wave meniscus.
+      // 10 graduated lab test tubes (5 uniform groups × [5h window solid, weekly period translucent])
+      // Every group strictly matches the bottom legend: Left = 5h window, Right = weekly quota.
+      const TUBE_GROUPS = [
+        { id: 'gpt',        provider: 'gpt',         label: 'GPT / Codex',  brandKey: 'gpt' },
+        { id: 'grok',       provider: 'grok',        label: 'Grok / xAI',   brandKey: 'grok' },
+        { id: 'agy_gemini', provider: 'antigravity', label: 'AGY · Gemini', brandKey: 'agyGemini' },
+        { id: 'agy_claude', provider: 'antigravity', label: 'AGY · Claude', brandKey: 'agyClaude' },
+        { id: 'gemini',     provider: 'gemini',      label: 'Gemini / API', brandKey: 'gemini' },
+      ];
+
       const tubeState = {
-        tubes: Array.from({ length: 8 }, (_, idx) => ({
-          idx,
-          provider: ['gpt', 'gpt', 'grok', 'grok', 'antigravity', 'antigravity', 'gemini', 'gemini'][idx],
-          kind: idx % 2 === 0 ? 'short' : 'weekly',
-          hasData: false,
-          current: 0,
-          target: 0,
-          vel: 0,
-          slosh: 0,
-          sloshVel: 0,
-          pouring: 0,
-          pourDelay: 0,
-          bubbles: [],
-          drops: [],
-          rect: null,
-        })),
+        tubes: Array.from({ length: TUBE_GROUPS.length * 2 }, (_, idx) => {
+          const grp = TUBE_GROUPS[Math.floor(idx / 2)];
+          return {
+            idx,
+            groupId: grp.id,
+            groupLabel: grp.label,
+            brandKey: grp.brandKey,
+            provider: grp.provider,
+            kind: idx % 2 === 0 ? 'short' : 'weekly',
+            hasData: false,
+            disabledNote: null,
+            current: 0,
+            target: 0,
+            vel: 0,
+            slosh: 0,
+            sloshVel: 0,
+            pouring: 0,
+            pourDelay: 0,
+            bubbles: [],
+            drops: [],
+            rect: null,
+          };
+        }),
         hoverIdx: -1,
         initialized: false,
       };
 
       function getChartTargetValues() {
-        const keys = PROVIDER_KEYS;
         const isRemain = state.chartMode === 'remain';
+        const fmt = (remainVal) => (typeof remainVal === 'number' ? (isRemain ? remainVal : 100 - remainVal) : null);
         const vals = [];
-        for (const k of keys) {
-          const p = state.providers[k];
-          const hasShort = Boolean(PLAN_CATALOG[k].plans[p.plan]?.hasShort);
-          const sVal = !hasShort
-            ? null
-            : typeof p.shortRemain === 'number'
-            ? (isRemain ? p.shortRemain : 100 - p.shortRemain)
-            : null;
-          const wVal = typeof p.weeklyRemain === 'number'
-            ? (isRemain ? p.weeklyRemain : 100 - p.weeklyRemain)
-            : null;
-          vals.push(sVal, wVal);
+
+        for (const grp of TUBE_GROUPS) {
+          const p = state.providers[grp.provider];
+          if (grp.id === 'agy_gemini') {
+            const bk = p.buckets;
+            if (bk && (bk.gemini5h || bk.geminiWeekly)) {
+              const g5Dis = Boolean(bk.gemini5h?.disabled);
+              vals.push(
+                g5Dis ? { val: null, note: '触周限' } : { val: fmt(bk.gemini5h?.remain), note: null },
+                { val: fmt(bk.geminiWeekly?.remain), note: null }
+              );
+            } else {
+              vals.push({ val: fmt(p.shortRemain), note: null }, { val: null, note: null });
+            }
+          } else if (grp.id === 'agy_claude') {
+            const bk = p.buckets;
+            if (bk && (bk.claude5h || bk.claudeWeekly)) {
+              const c5Dis = Boolean(bk.claude5h?.disabled);
+              vals.push(
+                c5Dis ? { val: null, note: '触周限' } : { val: fmt(bk.claude5h?.remain), note: null },
+                { val: fmt(bk.claudeWeekly?.remain), note: null }
+              );
+            } else {
+              vals.push({ val: null, note: null }, { val: fmt(p.weeklyRemain), note: null });
+            }
+          } else {
+            const hasShort = Boolean(PLAN_CATALOG[grp.provider].plans[p.plan]?.hasShort);
+            vals.push(
+              hasShort ? { val: fmt(p.shortRemain), note: null } : { val: null, note: '免限' },
+              { val: fmt(p.weeklyRemain), note: null }
+            );
+          }
         }
         return vals;
       }
@@ -2749,11 +2784,13 @@ if __name__ == "__main__":
       function syncTestTubeTargets(forcePourFromZero = false) {
         const targets = getChartTargetValues();
         tubeState.tubes.forEach((tube, i) => {
-          const rawTarget = targets[i];
+          const entry = targets[i] || { val: null, note: null };
+          const rawTarget = entry.val;
           const hasReal = typeof rawTarget === 'number' && !Number.isNaN(rawTarget);
           const nextTarget = hasReal ? clampPct(rawTarget) : 0;
           const justArrived = !tube.hasData && hasReal;
           tube.hasData = hasReal;
+          tube.disabledNote = entry.note || null;
 
           if (!hasReal) {
             tube.current = 0;
@@ -2769,7 +2806,7 @@ if __name__ == "__main__":
             tube.vel = 0;
             tube.slosh = state.motionEnabled ? 6.5 : 0;
             tube.sloshVel = 0;
-            tube.pourDelay = (forcePourFromZero || !tubeState.initialized) ? i * 0.11 : 0;
+            tube.pourDelay = (forcePourFromZero || !tubeState.initialized) ? i * 0.09 : 0;
             tube.pouring = state.motionEnabled && nextTarget > 0 ? 1 : 0;
             tube.bubbles = [];
             tube.drops = [];
@@ -2860,22 +2897,24 @@ if __name__ == "__main__":
         }
         ctx.textAlign = 'left';
 
-        const groupW = plotW / 4;
-        const tubeW = Math.max(18, Math.min(40, groupW * 0.28));
-        const pairGap = Math.max(6, Math.min(14, tubeW * 0.32));
-        const providerLabels = ['GPT / Codex', 'Grok / xAI', 'Antigravity', 'Gemini / API'];
+        const groupCount = TUBE_GROUPS.length;
+        const groupW = plotW / groupCount;
+        const tubeW = Math.max(15, Math.min(34, groupW * 0.30));
+        const pairGap = Math.max(5, Math.min(12, tubeW * 0.28));
+        const labelFontSize = w < 560 ? 10.5 : 11.5;
 
         const stepDt = Math.min(dtSec, 0.05);
 
-        for (let g = 0; g < 4; g++) {
+        for (let g = 0; g < groupCount; g++) {
+          const grp = TUBE_GROUPS[g];
           const groupCx = padLeft + groupW * (g + 0.5);
-          const isBestGroup = PROVIDER_KEYS[g] === bestKey;
+          const isBestGroup = grp.provider === bestKey;
 
-          // Provider axis label
+          // Group axis label
           ctx.fillStyle = isBestGroup ? pal.vermilion : pal.ink;
-          ctx.font = `${isBestGroup ? '600' : '500'} 12px "Inter", sans-serif`;
+          ctx.font = `${isBestGroup ? '600' : '500'} ${labelFontSize}px "Inter", sans-serif`;
           ctx.textAlign = 'center';
-          ctx.fillText(providerLabels[g], groupCx, baseY + 20);
+          ctx.fillText(grp.label, groupCx, baseY + 20);
 
           for (let sub = 0; sub < 2; sub++) {
             const idx = g * 2 + sub;
@@ -2952,23 +2991,16 @@ if __name__ == "__main__":
               tube.pouring = 0;
             }
 
-            // Provider-specific brand color for every glass test tube (Antigravity splits Gemini Indigo + Claude Terracotta!)
+            // Uniform brand color per group & uniform legend encoding:
+            // Left tube (sub === 0) = 5h window (solid rich fill), Right tube (sub === 1) = weekly quota (translucent fill)
             const isPrimaryTube = sub === 0;
-            const provKey = PROVIDER_KEYS[g];
-            const baseColor = provKey === 'gpt'
-              ? pal.brand.gpt
-              : provKey === 'grok'
-              ? pal.brand.grok
-              : provKey === 'antigravity'
-              ? (isPrimaryTube ? pal.brand.agyGemini : pal.brand.agyClaude)
-              : pal.brand.gemini;
-            const useSolidSecondary = provKey === 'antigravity';
-            const fillFront = (isPrimaryTube || useSolidSecondary)
+            const baseColor = pal.brand[grp.brandKey] || pal.brand.gemini;
+            const fillFront = isPrimaryTube
               ? hexOrRgbWithAlpha(baseColor, isDark ? 0.88 : 0.88)
-              : hexOrRgbWithAlpha(baseColor, isDark ? 0.50 : 0.42);
-            const fillBack = (isPrimaryTube || useSolidSecondary)
+              : hexOrRgbWithAlpha(baseColor, isDark ? 0.48 : 0.40);
+            const fillBack = isPrimaryTube
               ? hexOrRgbWithAlpha(baseColor, isDark ? 0.56 : 0.52)
-              : hexOrRgbWithAlpha(baseColor, isDark ? 0.30 : 0.24);
+              : hexOrRgbWithAlpha(baseColor, isDark ? 0.28 : 0.22);
             const strokeColor = baseColor;
             const isHovered = tubeState.hoverIdx === idx;
 
@@ -3122,11 +3154,12 @@ if __name__ == "__main__":
               ctx.stroke();
             }
 
-            // Numeric readout above each test tube (strict real-data-only: show '—' when empty)
+            // Numeric readout above each test tube (strict real-data-only: show status note or '—' when empty)
             ctx.fillStyle = !tube.hasData ? pal.ink3 : (isHovered || (isBestGroup && isPrimaryTube) ? pal.vermilion : pal.ink2);
-            ctx.font = `${isHovered ? '600' : '500'} 10.5px "JetBrains Mono", monospace`;
+            ctx.font = `${isHovered ? '600' : '500'} ${tube.hasData ? '10.5' : '9.5'}px "JetBrains Mono", monospace`;
             ctx.textAlign = 'center';
-            ctx.fillText(tube.hasData ? `${Math.round(tube.current)}%` : '—', tx + tubeW * 0.5, ty - (tube.pouring > 0.05 ? 20 : 10));
+            const topLabel = tube.hasData ? `${Math.round(tube.current)}%` : (tube.disabledNote || '—');
+            ctx.fillText(topLabel, tx + tubeW * 0.5, ty - (tube.pouring > 0.05 ? 20 : 10));
           }
         }
 
@@ -3177,23 +3210,13 @@ if __name__ == "__main__":
         if (tubeState.hoverIdx >= 0) {
           const t = tubeState.tubes[tubeState.hoverIdx];
           if (t && t.rect) {
-            const pName = PLAN_CATALOG[t.provider].name;
-            const metricName = t.provider === 'antigravity'
-              ? (t.kind === 'short' ? (isRemain ? 'Gemini 池剩余' : 'Gemini 池已用') : (isRemain ? 'Claude 池剩余' : 'Claude 池已用'))
-              : t.kind === 'short'
-              ? (isRemain ? '主窗口剩余' : '主窗口已用')
-              : (isRemain ? '周期/副池剩余' : '周期/副池已用');
-            let txt = t.hasData ? `${pName} · ${metricName}: ${Math.round(t.target)}%` : `${pName} · ${metricName}: 未采集`;
-            if (t.provider === 'antigravity' && state.providers.antigravity?.buckets) {
-              const bk = state.providers.antigravity.buckets;
-              if (t.kind === 'short' && bk.gemini5h && bk.geminiWeekly) {
-                const g5 = bk.gemini5h.disabled ? '触周限' : `${bk.gemini5h.remain}%`;
-                txt = `Antigravity · Gemini: 5h ${g5} · 周余 ${bk.geminiWeekly.remain}%`;
-              } else if (t.kind === 'weekly' && bk.claude5h && bk.claudeWeekly) {
-                const c5 = bk.claude5h.disabled ? '触周限' : `${bk.claude5h.remain}%`;
-                txt = `Antigravity · Claude: 5h ${c5} · 周余 ${bk.claudeWeekly.remain}%`;
-              }
-            }
+            const metricName = t.kind === 'short'
+              ? (isRemain ? '5h 窗口剩余' : '5h 窗口已用')
+              : (isRemain ? '每周额度剩余' : '每周额度已用');
+            const statusTxt = t.hasData
+              ? `${Math.round(t.target)}%`
+              : (t.disabledNote === '触周限' ? '暂停（已触每周上限）' : t.disabledNote === '免限' ? '当前套餐免限' : '未采集');
+            const txt = `${t.groupLabel} · ${metricName}: ${statusTxt}`;
             ctx.font = '500 11px "JetBrains Mono", monospace';
             const tw = ctx.measureText(txt).width + 18;
             const th = 26;
