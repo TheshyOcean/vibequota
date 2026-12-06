@@ -33,6 +33,7 @@
 
   function parseDateResetMinutes(text) {
     // Handles Chinese dates like "12月10日 重置" or English "Dec 10"
+    // Computes calendar-day delta so Dec 6 23:42 -> Dec 10 equals 4 days (96h), not 72h.
     if (!text) return null;
     const now = new Date();
     let month = null;
@@ -52,15 +53,16 @@
     }
 
     if (month === null || day === null || month < 0 || month > 11 || day < 1 || day > 31) return null;
-    const target = new Date(now.getFullYear(), month, day, 0, 0, 0, 0);
-    if (target.getTime() <= now.getTime()) {
-      target.setFullYear(target.getFullYear() + 1);
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const targetStart = new Date(now.getFullYear(), month, day);
+    if (targetStart.getTime() <= todayStart.getTime()) {
+      targetStart.setFullYear(targetStart.getFullYear() + 1);
     }
-    const diffMins = Math.round((target.getTime() - now.getTime()) / 60000);
-    return diffMins > 0 && diffMins <= 45 * 24 * 60 ? diffMins : null;
+    const diffDays = Math.round((targetStart.getTime() - todayStart.getTime()) / 86400000);
+    return diffDays > 0 && diffDays <= 45 ? diffDays * 24 * 60 : null;
   }
 
-  function parseCountdownMinutes(text) {
+  function parseExplicitDurationMinutes(text) {
     if (!text) return null;
     const s = text.toLowerCase();
 
@@ -84,7 +86,11 @@
       if (mins > 0) return mins;
     }
 
-    return parseClockTimeMinutes(text) || parseDateResetMinutes(text);
+    return parseClockTimeMinutes(text);
+  }
+
+  function parseCountdownMinutes(text) {
+    return parseExplicitDurationMinutes(text) || parseDateResetMinutes(text);
   }
 
   function detectPlanFromText(provider, rawText) {
@@ -139,6 +145,7 @@
     const usedKw = /(?:used|spent|consumed|已用|已使用|已消耗|使用率)/i;
     const remainKw = /(?:remain|remaining|left|available|剩余|可用|余量)/i;
 
+    let dateFallbackWeeklyHours = null;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const nextLine = lines[i + 1] || '';
@@ -155,7 +162,6 @@
         let isRemain = remainKw.test(line);
         let isUsed = usedKw.test(line);
         if (!isRemain && !isUsed && nextLine && !/\d\s*%/.test(nextLine)) {
-          // Check immediate next line first (e.g. "54%" followed by "已用" or "used")
           isRemain = remainKw.test(nextLine);
           isUsed = usedKw.test(nextLine);
         }
@@ -190,17 +196,24 @@
         }
       }
 
+      // Prefer explicit duration ("4 天后") over calendar date ("12月10日")
       if (/(?:reset|refresh|renew|重置|刷新|恢复|in\s+\d|天后|小时后)/i.test(around1)) {
-        const mins = parseCountdownMinutes(line) || parseCountdownMinutes(around1);
-        if (mins !== null) {
-          const isWeeklyCd = mins >= 12 * 60 || (weeklyKw.test(back3) && !shortKw.test(back1));
+        const explicitMins = parseExplicitDurationMinutes(line) || parseExplicitDurationMinutes(around1);
+        if (explicitMins !== null) {
+          const isWeeklyCd = explicitMins >= 12 * 60 || (weeklyKw.test(back3) && !shortKw.test(back1));
           if (isWeeklyCd) {
-            if (weeklyResetHours === null) weeklyResetHours = Math.max(1, Math.round(mins / 60));
+            if (weeklyResetHours === null) weeklyResetHours = Math.max(1, Math.round(explicitMins / 60));
           } else if (shortResetMins === null) {
-            shortResetMins = mins;
+            shortResetMins = explicitMins;
           }
+        } else if (dateFallbackWeeklyHours === null) {
+          const dateMins = parseDateResetMinutes(line) || parseDateResetMinutes(around1);
+          if (dateMins !== null) dateFallbackWeeklyHours = Math.max(1, Math.round(dateMins / 60));
         }
       }
+    }
+    if (weeklyResetHours === null && dateFallbackWeeklyHours !== null) {
+      weeklyResetHours = dateFallbackWeeklyHours;
     }
 
     if (shortCandidates.length === 0 && weeklyCandidates.length === 0 && genericCandidates.length === 0) {
@@ -352,6 +365,100 @@
   document.addEventListener('click', () => {
     setTimeout(() => scrapeAndPersist(false), 320);
   }, true);
+
+  // ===================== SELF-BUILT GEMINI WEB 5H ROLLING PROMPT METER =====================
+  // Since Google exposes no JSON percentage API on gemini.google.com, automatically count
+  // real user prompts sent on gemini.google.com within a 5-hour sliding window + detect rate-limit banners.
+  const GEMINI_LOG_KEY = 'vibequota_gemini_prompt_log';
+  const GEMINI_WINDOW_MS = 5 * 3600 * 1000;
+  const GEMINI_WEEK_MS = 7 * 24 * 3600 * 1000;
+  const GEMINI_PLAN_CAPS = {
+    standard: { shortCap: 25, weekCap: 150 },
+    ai_plus: { shortCap: 50, weekCap: 300 },
+    ai_pro: { shortCap: 100, weekCap: 600 },
+    ai_ultra: { shortCap: 250, weekCap: 1500 },
+  };
+
+  let lastGeminiPromptTs = 0;
+
+  function syncGeminiMeter(addPrompt = false, hitLimit = false) {
+    if (detectProvider() !== 'gemini') return;
+    const now = Date.now();
+    if (addPrompt && now - lastGeminiPromptTs < 1500) return;
+    if (addPrompt) lastGeminiPromptTs = now;
+
+    const pageText = document.body ? document.body.innerText || '' : '';
+    const detectedPlan = detectPlanFromText('gemini', pageText) || 'ai_pro';
+    const caps = GEMINI_PLAN_CAPS[detectedPlan] || GEMINI_PLAN_CAPS.ai_pro;
+
+    chrome.storage.local.get([GEMINI_LOG_KEY, STORAGE_KEY], (res) => {
+      const rawLog = Array.isArray(res[GEMINI_LOG_KEY]) ? res[GEMINI_LOG_KEY] : [];
+      const weekLog = rawLog.filter((ts) => typeof ts === 'number' && now - ts < GEMINI_WEEK_MS);
+      if (addPrompt) weekLog.push(now);
+      const shortLog = weekLog.filter((ts) => now - ts < GEMINI_WINDOW_MS);
+
+      const shortUsed = shortLog.length;
+      const weekUsed = weekLog.length;
+      const shortRemain = hitLimit ? 0 : clampPct(((caps.shortCap - shortUsed) / caps.shortCap) * 100);
+      const weeklyRemain = clampPct(((caps.weekCap - weekUsed) / caps.weekCap) * 100);
+
+      const oldestShort = shortLog.length > 0 ? shortLog[0] : now;
+      const shortResetMins = Math.max(1, Math.ceil((oldestShort + GEMINI_WINDOW_MS - now) / 60000));
+      const oldestWeek = weekLog.length > 0 ? weekLog[0] : now;
+      const weeklyResetHours = Math.max(1, Math.ceil((oldestWeek + GEMINI_WEEK_MS - now) / 3600000));
+
+      const prevSync = res[STORAGE_KEY] || { providers: {}, updatedAt: new Date(now).toISOString() };
+      const nowIso = new Date(now).toISOString();
+      const nextSync = {
+        providers: {
+          ...(prevSync.providers || {}),
+          gemini: {
+            ...(prevSync.providers?.gemini || {}),
+            plan: detectedPlan,
+            shortRemain,
+            weeklyRemain,
+            shortResetMins,
+            weeklyResetHours,
+            shortRawNote: `5h 已发 ${shortUsed}/${caps.shortCap} 次`,
+            weeklyRawNote: `本周已发 ${weekUsed}/${caps.weekCap} 次`,
+            source: 'gemini_web_meter',
+            updatedAt: nowIso,
+          },
+        },
+        updatedAt: nowIso,
+      };
+      chrome.storage.local.set({ [GEMINI_LOG_KEY]: weekLog, [STORAGE_KEY]: nextSync });
+    });
+  }
+
+  if (detectProvider() === 'gemini') {
+    // Count real prompt submissions (Enter in composer or Send button click)
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        const el = e.target;
+        if (el && (el.tagName === 'TEXTAREA' || el.isContentEditable)) {
+          const txt = (el.value || el.innerText || '').trim();
+          if (txt.length > 0) syncGeminiMeter(true, false);
+        }
+      }
+    }, true);
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!btn) return;
+      const label = (btn.getAttribute('aria-label') || btn.innerText || '').toLowerCase();
+      if (/(send|submit|发送|提交)/i.test(label)) {
+        syncGeminiMeter(true, false);
+      }
+    }, true);
+
+    // Sync initial Gemini meter state on page open & watch for limit banners
+    setTimeout(() => {
+      const txt = (document.body?.innerText || '').toLowerCase();
+      const hitLimit = /(reached your limit|you've reached|limit reached|已达到上限|达到使用上限)/i.test(txt);
+      syncGeminiMeter(false, hitLimit);
+    }, 2000);
+  }
 
   setTimeout(() => scrapeAndPersist(false), 1200);
   setTimeout(() => scrapeAndPersist(false), 3500);

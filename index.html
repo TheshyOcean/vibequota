@@ -1618,6 +1618,11 @@
           </div>
         </div>
 
+        <div class="stack-2" style="gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--rule);">
+          <label for="modal-smart-paste" class="kicker">QUICK PARSE / 粘贴原文一键提取（支持反重力 / Gemini / Codex）</label>
+          <textarea id="modal-smart-paste" rows="2" class="atlas-textarea" style="min-height: 2.6lh; max-height: 5lh;" placeholder="直接粘贴额度文字，例如：Gemini 82% · Claude 65% · 3h 20m 后刷新（粘贴后自动填入下方滑轨）"></textarea>
+        </div>
+
         <div id="modal-short-group" class="stack-2">
           <div class="row-between">
             <label for="modal-short-range" style="font-size: 12px; color: var(--ink-2);">5 小时滑动窗口剩余比例</label>
@@ -4281,6 +4286,8 @@ if __name__ == "__main__":
         document.getElementById('modal-weekly-val').textContent = `${initWeekly}%`;
         document.getElementById('modal-weekly-hours').value = String(initWeeklyHours);
         document.getElementById('modal-banked-check').checked = Boolean(p.bankedResetAvailable);
+        const pasteBox = document.getElementById('modal-smart-paste');
+        if (pasteBox) pasteBox.value = '';
 
         const dlg = document.getElementById('calibration-dialog');
         if (dlg && typeof dlg.showModal === 'function') {
@@ -4696,6 +4703,43 @@ if __name__ == "__main__":
         });
         document.getElementById('modal-short-mins')?.addEventListener('input', () => {
           if (!state.motionEnabled) drawParameterGear(0, getAtlasPalette());
+        });
+        document.getElementById('modal-smart-paste')?.addEventListener('input', (e) => {
+          const raw = String(e.target.value || '').trim();
+          if (!raw) return;
+          const pcts = [...raw.matchAll(/(\d{1,3})\s*%/g)].map((m) => clampPct(m[1]));
+          const isUsedText = /(?:已用|used)/i.test(raw) && !/(?:剩余|remaining|left)/i.test(raw);
+          const toRemain = (v) => (isUsedText ? clampPct(100 - v) : v);
+
+          // Special Antigravity smart match: Gemini XX% + Claude YY%
+          const gemM = raw.match(/gemini[^%\n]{0,36}?(\d{1,3})\s*%/i);
+          const cldM = raw.match(/claude[^%\n]{0,36}?(\d{1,3})\s*%/i);
+          if (activeModalProvider === 'antigravity' && (gemM || cldM)) {
+            if (gemM) {
+              const v = toRemain(clampPct(gemM[1]));
+              document.getElementById('modal-short-range').value = String(v);
+              document.getElementById('modal-short-val').textContent = `${v}%`;
+            }
+            if (cldM) {
+              const v = toRemain(clampPct(cldM[1]));
+              document.getElementById('modal-weekly-range').value = String(v);
+              document.getElementById('modal-weekly-val').textContent = `${v}%`;
+            }
+          } else if (pcts.length > 0) {
+            const v1 = toRemain(pcts[0]);
+            document.getElementById('modal-short-range').value = String(v1);
+            document.getElementById('modal-short-val').textContent = `${v1}%`;
+            if (pcts.length >= 2) {
+              const v2 = toRemain(pcts[1]);
+              document.getElementById('modal-weekly-range').value = String(v2);
+              document.getElementById('modal-weekly-val').textContent = `${v2}%`;
+            }
+          }
+          const dh = raw.match(/(\d+)\s*(?:d|day|days|天)/i);
+          if (dh) document.getElementById('modal-weekly-hours').value = String(parseInt(dh[1], 10) * 24);
+          const hm = raw.match(/(\d+)\s*(?:h|hr|hour|小时)\s*(?:(\d+)\s*(?:m|min|分))?/i);
+          if (hm) document.getElementById('modal-short-mins').value = String(parseInt(hm[1], 10) * 60 + parseInt(hm[2] || '0', 10));
+          drawParameterGear(0, getAtlasPalette());
         });
 
         // Global VIBEQUOTA_LIVE_SYNC postMessage bridge
