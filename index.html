@@ -10,8 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
-  <!-- Chart.js & Lucide Icons -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
 
   <style>
@@ -646,11 +645,17 @@
       margin-top: 4px;
     }
 
-    /* Chart Fixed Container (h-72 = 288px) */
+    /* Chart Fixed Container */
     .chart-box {
       position: relative;
-      height: 288px;
+      height: 312px;
       width: 100%;
+      overflow: hidden;
+    }
+    .chart-box canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     /* Gemini 00:00 PT Instrument Box */
@@ -2006,7 +2011,6 @@ if __name__ == "__main__":
       }
 
       let state = loadState();
-      let quotaChart = null;
       let activeModalProvider = null;
       let loadedScriptSource = EMBEDDED_MONITOR_SCRIPT;
 
@@ -2044,19 +2048,22 @@ if __name__ == "__main__":
       }
 
       function prepHiDpiCanvas(canvas) {
-        if (!canvas) return null;
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width < 10 || rect.height < 10) return null;
+        if (!canvas || !canvas.parentElement) return null;
+        // Always measure the stable parent container (never canvas itself) to prevent DPR feedback loops
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const cssW = Math.floor(rect.width);
+        const cssH = Math.floor(rect.height);
+        if (cssW < 10 || cssH < 10) return null;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = Math.round(rect.width * dpr);
-        const h = Math.round(rect.height * dpr);
+        const w = Math.min(2400, Math.round(cssW * dpr));
+        const h = Math.min(1600, Math.round(cssH * dpr));
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w;
           canvas.height = h;
         }
         const ctx = canvas.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        return { ctx, w: rect.width, h: rect.height };
+        ctx.setTransform(w / cssW, 0, 0, h / cssH, 0, 0);
+        return { ctx, w: cssW, h: cssH };
       }
 
       function triggerPinRipple(providerKeyOrCoord) {
@@ -3083,12 +3090,6 @@ if __name__ == "__main__":
         if (label) label.textContent = theme === 'olive' ? '米白图纸' : '橄榄暗色';
         if (icon) icon.setAttribute('data-lucide', theme === 'olive' ? 'sun' : 'moon');
         refreshIcons();
-
-        if (quotaChart) {
-          quotaChart.destroy();
-          quotaChart = null;
-          renderChart();
-        }
         renderAllMotionPlates(performance.now(), 0);
       }
 
