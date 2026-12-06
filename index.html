@@ -255,7 +255,7 @@
       color: var(--ink-3);
       white-space: nowrap;
     }
-    @media (max-width: 780px) {
+    @media (max-width: 1220px) {
       .brand-sub { display: none; }
     }
 
@@ -268,8 +268,9 @@
       background: var(--surface);
       padding: 3px;
       border-radius: 999px;
+      flex-shrink: 0;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 1020px) {
       .plate-nav { display: none; }
     }
     .plate-tab {
@@ -284,7 +285,8 @@
       font-family: var(--font-sans);
       font-size: var(--fs-xs);
       font-weight: 500;
-      padding: 6px 14px;
+      padding: 6px 13px;
+      white-space: nowrap;
       cursor: pointer;
       transition: background-color var(--dur-hover) var(--ease-out), color var(--dur-hover) var(--ease-out);
     }
@@ -320,6 +322,10 @@
       display: flex;
       align-items: center;
       gap: var(--sp-2);
+      flex-shrink: 0;
+    }
+    .header-actions .btn {
+      white-space: nowrap;
     }
 
     /* Buttons (170ms micro-interaction, soft tactile rounded capsules) */
@@ -383,7 +389,7 @@
     .mobile-menu-trigger {
       display: none;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 1020px) {
       .mobile-menu-trigger { display: inline-flex; }
       .desktop-only { display: none !important; }
     }
@@ -3663,7 +3669,7 @@ if __name__ == "__main__":
                     <span style="color: var(--ink-2);">${escapeHtml(cfg.shortWindowLabel || '5 小时滑动窗口')}</span>
                     <div class="row-wrap" style="gap: 8px;">
                       <span data-countdown-short="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${shortResetLabel}</span>
-                      <span class="mono" style="font-weight: 600; color: ${!hasS ? 'var(--ink-3)' : brandAccent};">${hasS ? p.shortRemain + '%' : '未采集'}</span>
+                      <span class="mono" style="font-weight: 600; color: ${!hasS ? 'var(--ink-3)' : brandAccent};" title="${hasS ? `已用 ${100 - p.shortRemain}%` : ''}">${hasS ? '剩余 ' + p.shortRemain + '%' : '未采集'}</span>
                     </div>
                   </div>
                   <div class="meter-track">
@@ -3721,7 +3727,7 @@ if __name__ == "__main__":
                         <span style="color: var(--ink-2);">${escapeHtml(planMeta.periodLabel)}</span>
                         <div class="row-wrap" style="gap: 8px;">
                           <span data-countdown-weekly="${key}" class="mono" style="font-size: 11px; color: var(--ink-3);">${weeklyResetLabel}</span>
-                          <span class="mono" style="font-weight: 600; color: ${hasW ? secondaryAccent : 'var(--ink-3)'};">${hasW ? p.weeklyRemain + '%' : '未采集'}</span>
+                          <span class="mono" style="font-weight: 600; color: ${hasW ? secondaryAccent : 'var(--ink-3)'};" title="${hasW ? `已用 ${100 - p.weeklyRemain}%` : ''}">${hasW ? '剩余 ' + p.weeklyRemain + '%' : '未采集'}</span>
                         </div>
                       </div>
                       <div class="meter-track">
