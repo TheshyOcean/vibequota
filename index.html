@@ -1850,28 +1850,69 @@
 
       const EMBEDDED_MONITOR_SCRIPT = `#!/usr/bin/env python3
 """VibeQuota 官方重置说明页独立爬虫 (monitor_resets.py)
-依赖: pip install requests beautifulsoup4
-用法: python3 monitor_resets.py --loop --interval 900 --webhook https://...
+开箱即用：无需额外 pip 安装（优先使用 requests+bs4，未安装时自动切换 Python 标准库 urllib+HTMLParser）
+用法: python3 monitor_resets.py   或   python3 monitor_resets.py --loop --interval 900 --webhook https://...
 """
-import argparse, hashlib, json, os, re, time
+import argparse, hashlib, json, os, re, time, urllib.request
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
-import requests
-from bs4 import BeautifulSoup
 
-DEFAULT_KEYWORDS = ["global reset", "全局重置", "banked reset", "预存重置", "midnight Pacific", "5 hours"]
+try:
+    import requests
+except ImportError:
+    requests = None
+
+try:
+    from bs4 import BeautifulSoup
+except ImportError:
+    BeautifulSoup = None
+
+DEFAULT_KEYWORDS = ["global reset", "全局重置", "banked reset", "预存重置", "midnight Pacific", "5 hours", "2 hours"]
 TARGETS = [
     {"id": "openai-codex-resets", "provider": "GPT / Codex", "name": "OpenAI Codex 重置说明 (中文)", "url": "https://help.openai.com/zh-hans-cn/articles/20001498-how-resets-work-in-codex"},
     {"id": "openai-paid-resets", "provider": "GPT / Codex", "name": "OpenAI 付费即时与每周重置说明", "url": "https://help.openai.com/en/articles/20001507-paid-weekly-work-and-codex-rate-limit-resets"},
+    {"id": "xai-grok-limits", "provider": "Grok / xAI", "name": "xAI Grok 模型与速率限制说明", "url": "https://docs.x.ai/docs/models"},
     {"id": "google-gemini-apps-limits", "provider": "Gemini / API", "name": "Google Gemini Apps 额度与限制", "url": "https://support.google.com/gemini/answer/16275805?hl=en"},
     {"id": "google-gemini-api-limits", "provider": "Gemini / API", "name": "Google AI Studio Gemini API 速率限制", "url": "https://aistudio.google.com/docs/rate-limits"},
 ]
 
+HEADERS = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 VibeQuotaBot/1.0"}
+
+class _TextOnly(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self._skip = 0
+        self._buf = []
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in ("script", "style", "noscript", "svg"):
+            self._skip += 1
+    def handle_endtag(self, tag):
+        if tag.lower() in ("script", "style", "noscript", "svg") and self._skip > 0:
+            self._skip -= 1
+    def handle_data(self, data):
+        if self._skip == 0 and data.strip():
+            self._buf.append(data)
+
+def fetch_html(url: str):
+    if requests is not None:
+        r = requests.get(url, timeout=20, headers=HEADERS)
+        return r.status_code, r.text
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return getattr(r, "status", 200), r.read().decode("utf-8", errors="replace")
+
 def clean_and_hash(html: str):
-    soup = BeautifulSoup(html, "html.parser")
-    for t in soup(["script", "style", "noscript", "svg"]):
-        t.decompose()
-    text = re.sub(r"\\s+", " ", soup.get_text(" ")).strip()
+    if BeautifulSoup is not None:
+        soup = BeautifulSoup(html, "html.parser")
+        for t in soup(["script", "style", "noscript", "svg"]):
+            t.decompose()
+        raw = soup.get_text(" ")
+    else:
+        p = _TextOnly()
+        p.feed(html)
+        raw = " ".join(p._buf)
+    text = re.sub(r"\\s+", " ", raw).strip()
     return text, hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 def run_once(output="crawler_status.json", webhook="", keywords=None):
@@ -1882,18 +1923,26 @@ def run_once(output="crawler_status.json", webhook="", keywords=None):
     now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     results, alerts = [], []
     for t in TARGETS:
-        resp = requests.get(t["url"], timeout=20, headers={"User-Agent": "VibeQuotaBot/1.0"})
-        text, h = clean_and_hash(resp.text)
-        matched = [k for k in kws if k.lower() in text.lower()]
         old_h = prev_map.get(t["id"], {}).get("hash", "")
-        changed = bool(old_h and old_h != h)
-        results.append({**t, "http_status": resp.status_code, "hash": h, "matched_keywords": matched, "status": "changed" if changed else "ok", "changed": changed, "checked_at": now})
-        if changed:
-            alerts.append({"provider": t["provider"], "name": t["name"], "url": t["url"], "previous_hash": old_h, "new_hash": h, "matched_keywords": matched, "detected_at": now})
+        try:
+            code, html = fetch_html(t["url"])
+            text, h = clean_and_hash(html)
+            matched = [k for k in kws if k.lower() in text.lower()]
+            changed = bool(old_h and old_h != h)
+            results.append({**t, "http_status": code, "hash": h, "matched_keywords": matched, "status": "changed" if changed else "ok", "changed": changed, "checked_at": now})
+            print(f"[{'CHANGED' if changed else 'OK'}] {t['id']} | HTTP {code} | hash={h} | keywords={matched}")
+            if changed:
+                alerts.append({"provider": t["provider"], "name": t["name"], "url": t["url"], "previous_hash": old_h, "new_hash": h, "matched_keywords": matched, "detected_at": now})
+        except Exception as e:
+            results.append({**t, "http_status": 0, "hash": old_h, "matched_keywords": [], "status": "error", "changed": False, "checked_at": now, "error": str(e)})
+            print(f"[WARN] {t['id']} -> {e}")
     payload = {"generated_at": now, "targets": results, "alerts": (alerts + prev.get("alerts", []))[:50]}
     out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"已写入状态文件: {out_path.resolve()}")
     if alerts and webhook:
-        requests.post(webhook, json={"text": f"[VibeQuota] 检测到 {len(alerts)} 处官方重置规则变动", "alerts": alerts}, timeout=12)
+        body = json.dumps({"text": f"[VibeQuota] 检测到 {len(alerts)} 处官方重置规则变动", "alerts": alerts}, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(webhook, data=body, headers={"Content-Type": "application/json"}, method="POST")
+        urllib.request.urlopen(req, timeout=12)
     return payload
 
 if __name__ == "__main__":
@@ -4194,7 +4243,7 @@ if __name__ == "__main__":
 
         if (window.location.protocol.startsWith('http')) {
           try {
-            const resp = await fetch('/monitor_resets.py', { cache: 'no-store' });
+            const resp = await fetch('./monitor_resets.py', { cache: 'no-store' });
             if (resp.ok) {
               const txt = await resp.text();
               if (txt && txt.includes('monitor_resets')) {
