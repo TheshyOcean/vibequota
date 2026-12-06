@@ -41,6 +41,22 @@
     });
   }
 
+  function requestZeroTabRefresh() {
+    if (!isVibeQuotaPage()) return;
+    try {
+      chrome.runtime.sendMessage({ type: 'VIBEQUOTA_BG_FETCH_NOW' }, (resp) => {
+        if (chrome.runtime.lastError) return;
+        if (resp && resp.providers && Object.keys(resp.providers).length > 0) {
+          emitToDashboard({ providers: resp.providers, updatedAt: resp.updatedAt });
+        } else {
+          pushLatestFromStorage();
+        }
+      });
+    } catch (_err) {
+      pushLatestFromStorage();
+    }
+  }
+
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === 'local' && changes[STORAGE_KEY]) {
       emitToDashboard(changes[STORAGE_KEY].newValue);
@@ -50,10 +66,13 @@
   window.addEventListener('message', (event) => {
     if (event.source !== window || !event.data) return;
     if (event.data.type === 'VIBEQUOTA_PING_EXTENSION') {
-      pushLatestFromStorage();
+      requestZeroTabRefresh();
     }
   });
 
-  // Push once DOM is ready
-  setTimeout(pushLatestFromStorage, 400);
+  // Automatically push cached data immediately, then silently fetch fresh real API quotas with zero tabs opened!
+  setTimeout(() => {
+    pushLatestFromStorage();
+    requestZeroTabRefresh();
+  }, 250);
 })();

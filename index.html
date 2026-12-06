@@ -4009,6 +4009,8 @@ if __name__ == "__main__":
       }
 
       async function runCrawlNow(triggerBtn) {
+        // Also ask Chrome MV3 background worker to silently refresh live quotas (zero tabs opened)
+        window.postMessage({ type: 'VIBEQUOTA_PING_EXTENSION' }, '*');
         const enabledIds = state.crawler.targets.filter((t) => t.enabled).map((t) => t.id);
         if (enabledIds.length === 0) {
           showToast('请至少勾选启用一个官方监测源');

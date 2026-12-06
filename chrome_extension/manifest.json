@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "VibeQuota Web Sync",
-  "version": "1.1.0",
-  "description": "零密码自动采集 ChatGPT (Codex) / Grok / Gemini 网页端真实额度与倒计时，并实时推送至 VibeQuota 看板。",
+  "version": "1.2.0",
+  "description": "零开标签、零密码后台静默直连 ChatGPT (Codex) 与 Grok 官方接口获取真实额度，并实时推送至 VibeQuota 看板。",
   "permissions": [
     "storage",
     "tabs",
-    "scripting"
+    "scripting",
+    "alarms"
   ],
   "host_permissions": [
     "https://chatgpt.com/*",
@@ -14,9 +15,13 @@
     "https://x.com/*",
     "https://gemini.google.com/*",
     "https://aistudio.google.com/*",
+    "https://theshyocean.github.io/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
       "matches": [
@@ -45,7 +50,7 @@
     }
   ],
   "action": {
-    "default_title": "VibeQuota 网页端自动采集",
+    "default_title": "VibeQuota 后台静默同步",
     "default_popup": "popup.html"
   }
 }

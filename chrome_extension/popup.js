@@ -1,17 +1,14 @@
 const STORAGE_KEY = 'vibequota_sync_data';
+const DIAG_KEY = 'vibequota_bg_diagnostics';
 
-const TARGET_URLS = [
-  'https://chatgpt.com/codex/settings/usage',
-  'https://grok.com/',
-  'https://gemini.google.com/app',
-];
+let lastScanDiagnostics = [];
 
 function formatProviderMetric(item, shortLabel = '5h') {
   if (!item) return '未采集';
   const parts = [];
   if (typeof item.shortRemain === 'number') parts.push(`${shortLabel} ${item.shortRemain}%`);
-  if (typeof item.weeklyRemain === 'number') parts.push(`周期 ${item.weeklyRemain}%`);
-  return parts.length > 0 ? parts.join(' · ') : '已访问(未见%)';
+  if (typeof item.weeklyRemain === 'number') parts.push(`周 ${item.weeklyRemain}%`);
+  return parts.length > 0 ? parts.join(' · ') : '未采集';
 }
 
 function setStatus(text) {
@@ -20,8 +17,9 @@ function setStatus(text) {
 }
 
 function renderStorage() {
-  chrome.storage.local.get([STORAGE_KEY], (res) => {
+  chrome.storage.local.get([STORAGE_KEY, DIAG_KEY], (res) => {
     const data = res[STORAGE_KEY];
+    const diag = res[DIAG_KEY];
     const providers = data?.providers || {};
     document.getElementById('val-gpt').textContent = formatProviderMetric(providers.gpt, '5h');
     document.getElementById('val-grok').textContent = formatProviderMetric(providers.grok, '2h');
@@ -29,16 +27,42 @@ function renderStorage() {
 
     if (data?.updatedAt) {
       const dt = new Date(data.updatedAt);
-      setStatus(`上次真实采集: ${dt.toLocaleTimeString()} · 看板已自动同步`);
+      setStatus(`上次真实同步: ${dt.toLocaleTimeString()} · 看板自动实时更新`);
+    } else if (diag?.checkedAt) {
+      const gErr = diag.gpt?.error ? `GPT(${diag.gpt.error})` : '';
+      const xErr = diag.grok?.error ? `Grok(${diag.grok.error})` : '';
+      setStatus(`后台拉取提示: ${[gErr, xErr].filter(Boolean).join(' / ') || '请先在浏览器登录账号'}`);
     }
   });
 }
 
-let lastDiagnostics = [];
+async function runZeroTabSync() {
+  const btn = document.getElementById('btn-bg-sync');
+  if (btn) btn.disabled = true;
+  setStatus('正在后台静默直连 ChatGPT / Grok 用量接口（无需开标签）...');
+  try {
+    const resp = await chrome.runtime.sendMessage({ type: 'VIBEQUOTA_BG_FETCH_NOW' });
+    renderStorage();
+    if (resp && resp.ok) {
+      const okNames = [];
+      if (resp.diagnostics?.gpt?.ok) okNames.push('GPT');
+      if (resp.diagnostics?.grok?.ok) okNames.push('Grok');
+      setStatus(`后台静默同步成功 (${okNames.join(' + ')})！看板已自动更新。`);
+    } else {
+      const gErr = resp?.diagnostics?.gpt?.error || '';
+      const xErr = resp?.diagnostics?.grok?.error || '';
+      setStatus(`接口返回异常: ${[gErr, xErr].filter(Boolean).join(' ; ') || '请点“复制接口诊断”查看'}`);
+    }
+  } catch (err) {
+    setStatus(`后台服务调用失败: ${err}`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 
 async function scanExistingTabs() {
-  setStatus('正在扫描已打开的 GPT / Grok / Gemini 页面...');
-  lastDiagnostics = [];
+  setStatus('正在扫描已打开的标签页...');
+  lastScanDiagnostics = [];
   const tabs = await chrome.tabs.query({
     url: [
       'https://chatgpt.com/*',
@@ -50,12 +74,11 @@ async function scanExistingTabs() {
   });
 
   if (tabs.length === 0) {
-    setStatus('未检测到已打开的页面，请点击上方按钮一键打开或先在网页中展开用量浮层。');
+    setStatus('当前没有打开相关标签页，可直接点击上方“后台静默刷新”。');
     return;
   }
 
   let captured = 0;
-  const details = [];
   for (const tab of tabs) {
     if (!tab.id) continue;
     let resp = null;
@@ -69,57 +92,48 @@ async function scanExistingTabs() {
         });
         resp = await chrome.tabs.sendMessage(tab.id, { type: 'VIBEQUOTA_SCRAPE_NOW' });
       } catch (err2) {
-        lastDiagnostics.push({ url: tab.url, error: String(err2) });
+        lastScanDiagnostics.push({ url: tab.url, error: String(err2) });
       }
     }
     if (resp && resp.ok) {
       captured += 1;
-      details.push(`${resp.result.provider}:OK`);
-      lastDiagnostics.push(resp.result);
+      lastScanDiagnostics.push(resp.result);
     } else if (resp && resp.result) {
-      details.push(`${resp.result.provider}:未匹配%`);
-      lastDiagnostics.push(resp.result);
+      lastScanDiagnostics.push(resp.result);
     }
   }
 
   setTimeout(() => {
     renderStorage();
-    if (captured > 0) {
-      setStatus(`成功提取 ${captured}/${tabs.length} 个标签 (${details.join(', ')})，已推送至看板！`);
-    } else {
-      setStatus(`扫描了 ${tabs.length} 个标签但未识别到额度 (${details.join(', ')})。可点“复制诊断文本”查看抓取到的原文。`);
-    }
-  }, 450);
+    setStatus(captured > 0 ? `已从 ${captured} 个已开标签页提取并同步数据。` : '已开标签未识别到百分比，建议直接使用上方“后台静默刷新”。');
+  }, 400);
 }
 
 async function copyDiagnostics() {
-  if (lastDiagnostics.length === 0) {
-    await scanExistingTabs();
-  }
-  chrome.storage.local.get([STORAGE_KEY], async (res) => {
-    const dump = JSON.stringify({ storage: res[STORAGE_KEY] || null, scan: lastDiagnostics }, null, 2);
+  chrome.storage.local.get([STORAGE_KEY, DIAG_KEY], async (res) => {
+    const dump = JSON.stringify(
+      {
+        storage: res[STORAGE_KEY] || null,
+        bgDiagnostics: res[DIAG_KEY] || null,
+        tabScan: lastScanDiagnostics,
+      },
+      null,
+      2
+    );
     try {
       await navigator.clipboard.writeText(dump);
-      setStatus('已复制诊断信息到剪贴板，直接粘贴发给我即可精准适配！');
+      setStatus('已复制接口诊断 JSON 到剪贴板，粘贴发我即可秒级定位！');
     } catch (_e) {
-      setStatus('复制失败，请先点击“扫描已开标签”。');
+      setStatus('复制失败，请重试。');
     }
   });
 }
 
 function clearPluginCache() {
-  chrome.storage.local.remove([STORAGE_KEY], () => {
+  chrome.storage.local.remove([STORAGE_KEY, DIAG_KEY], () => {
     renderStorage();
-    setStatus('已清空插件缓存，请重新采集真实页面。');
+    setStatus('已清空插件缓存。');
   });
-}
-
-async function openAllUsagePages() {
-  setStatus('正在打开 Codex / Grok / Gemini 页面...');
-  for (let i = 0; i < TARGET_URLS.length; i++) {
-    await chrome.tabs.create({ url: TARGET_URLS[i], active: i === 0 });
-  }
-  setStatus('已打开 3 个标签页：打开对应 Usage 面板后将自动采集并同步至看板。');
 }
 
 function exportSyncJson() {
@@ -140,13 +154,13 @@ function exportSyncJson() {
     a.download = 'vibequota_web_sync.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus('已导出 vibequota_web_sync.json，可在看板“爬虫脚本与同步”页导入。');
+    setStatus('已导出 vibequota_web_sync.json。');
   });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   renderStorage();
-  document.getElementById('btn-open-all').addEventListener('click', openAllUsagePages);
+  document.getElementById('btn-bg-sync').addEventListener('click', runZeroTabSync);
   document.getElementById('btn-scan-open').addEventListener('click', scanExistingTabs);
   document.getElementById('btn-export').addEventListener('click', exportSyncJson);
   document.getElementById('btn-copy-diag').addEventListener('click', copyDiagnostics);
@@ -154,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === 'local' && changes[STORAGE_KEY]) {
+  if (areaName === 'local' && (changes[STORAGE_KEY] || changes[DIAG_KEY])) {
     renderStorage();
   }
 });
